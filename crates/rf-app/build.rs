@@ -72,6 +72,7 @@ fn locales() {
 
 fn main() {
     build_info();
+    tfiles_themes();
     locales();
     println!("cargo:rerun-if-changed=rustyfiles.rc");
     println!("cargo:rerun-if-changed=directlook.rc");
@@ -100,4 +101,29 @@ fn main() {
             embed_resource::compile_for(&copy, [bin], embed_resource::NONE).manifest_optional().expect("embed resources");
         }
     }
+}
+
+/// (tFiles) The repository's themes, listed for `src/tfiles_themes.rs`: (id, the text of its theme.toml) each.
+fn tfiles_themes() {
+    let dir = std::path::PathBuf::from(std::env::var("CARGO_MANIFEST_DIR").unwrap()).join("../../themes");
+    println!("cargo:rerun-if-changed={}", dir.display());
+    let mut ids: Vec<(String, std::path::PathBuf)> = std::fs::read_dir(&dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let toml = e.path().join("theme.toml");
+            toml.is_file().then(|| (e.file_name().to_string_lossy().into_owned(), toml))
+        })
+        .collect();
+    ids.sort();
+    let mut out = String::from("&[\n");
+    for (id, toml) in &ids {
+        println!("cargo:rerun-if-changed={}", toml.display());
+        let path = toml.canonicalize().unwrap_or(toml.clone());
+        out.push_str(&format!("    ({id:?}, include_str!({:?})),\n", path.to_string_lossy()));
+    }
+    out.push(']');
+    let out_file = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap()).join("tfiles_themes.rs");
+    std::fs::write(out_file, out).expect("write tfiles_themes.rs");
 }

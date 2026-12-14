@@ -123,6 +123,7 @@ mod rtl;
 pub(crate) mod toolbar_layout;
 mod theme;
 mod themes;
+mod tfiles_themes;
 mod themes_market;
 mod thumb_cache;
 mod workspace;
@@ -1253,6 +1254,8 @@ pub fn main() {
     // (issue 590: files another program makes in %TEMP% for a drag and takes away after it are kept at the drop)
     gpui_windows::dnd_hint::set_drop_keeper(rf_win::vfiles::keep_dropped);
     // (the first window on the CPU renderer or on the card: what this machine was like the last time, see `fast_start`)
+    // (tFiles) the repository's themes into the themes folder, for Settings › Appearance › Theme folder
+    tfiles_themes::bring();
     fast_start::before_app(!dock && !bar_preview && pick.is_none() && !quick_search && !snip_only && !no_window && !open_look_settings);
     start_mark("before the app");
     gpui_kit::application().with_assets(gpui_kit::assets::AllAssets).run(move |cx| {

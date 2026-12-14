@@ -10036,6 +10036,41 @@ impl FolderView {
             } else {
                 [("drives", t!("Sürücüler"), local), ("drives_removable", "", removable), ("drives_network", "", network_drives)]
             };
+            // (tFiles) Cards / List beside the first drives heading: the layout of the drives without a trip to Settings
+            let mut toggle_shown = false;
+            let mut drives_head = |title: &'static str| -> AnyElement {
+                if std::mem::replace(&mut toggle_shown, true) {
+                    return section(title).into_any_element();
+                }
+                let choice = |id: &'static str, icon: L, tip: &'static str, list: bool| {
+                    let on = drives_list == list;
+                    div()
+                        .id(id)
+                        .size(px(26.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded(theme::RADIUS_SM)
+                        .cursor_pointer()
+                        .when(on, |d| d.bg(p.selection).text_color(p.text))
+                        .when(!on, |d| d.text_color(p.text_secondary).hover(|s| s.bg(p.hover)))
+                        .child(Icon::new(icon).size(px(15.)))
+                        .tooltip(move |w, cx| gpui_kit::component::tooltip::Tooltip::new(tip).build(w, cx))
+                        .on_click(move |_, _, cx| crate::settings::update(cx, |s| s.home_drives_list = list))
+                };
+                h_flex()
+                    .w_full()
+                    .items_center()
+                    .justify_between()
+                    .child(section(title))
+                    .child(
+                        h_flex()
+                            .gap_0p5()
+                            .child(choice("home-drives-cards", L::LayoutGrid, t!("Kartlar"), false))
+                            .child(choice("home-drives-list", L::List, t!("Liste"), true)),
+                    )
+                    .into_any_element()
+            };
             for ((key, title, cards), roots) in groups.into_iter().zip(drive_roots) {
                 if cards.is_empty() || !shown(key) {
                     continue;
@@ -10060,12 +10095,12 @@ impl FolderView {
                         .child(head(t!("Dosya sistemi"), DL_FS, false).pl_2());
                     // (as wide as its columns: the header's line stopped nowhere on a wide window)
                     let table_w = DL_NAME + DL_BAR + 2. * DL_SIZE + DL_FS + 24. + 5. * 12. + 16.;
-                    drive_sections.push(v_flex().gap_2().child(section(title)).child(v_flex().max_w(px(table_w)).gap_0p5().child(header).children(cards)).into_any_element());
+                    drive_sections.push(v_flex().gap_2().child(drives_head(title)).child(v_flex().max_w(px(table_w)).gap_0p5().child(header).children(cards)).into_any_element());
                     continue;
                 }
                 nav.push(HomeGroup { cols: tile_cols(avail, 240., 340., 12.) as usize, items: roots });
                 drive_sections.push(
-                    v_flex().gap_4().child(section(title)).child(div().grid().grid_cols(tile_cols(avail, 240., 340., 12.)).gap_3().children(cards)).into_any_element(),
+                    v_flex().gap_4().child(drives_head(title)).child(div().grid().grid_cols(tile_cols(avail, 240., 340., 12.)).gap_3().children(cards)).into_any_element(),
                 );
             }
         }

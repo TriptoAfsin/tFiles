@@ -18,6 +18,9 @@ way (except that it never updates itself), and every upstream change lands here 
 | About links to the original project ("Built on rustyfiles") | Settings › About | tFiles only |
 | A tFiles build never updates itself into plain rustyfiles | `installer.rs` (`TFILES_NO_SELF_UPDATE`) | tFiles only |
 | The repository page shows `.github/README.md`; upstream's `README.md` is left as it is | `.github/README.md` | tFiles only |
+| Task Manager, Open with and Properties name the app "tFiles" (the file is still `rustyfiles.exe`) | `crates/rf-app/rustyfiles.rc` | tFiles only |
+| The repository's themes come with the app and show up in Settings › Appearance › Theme folder, no store trip needed | `tfiles_themes.rs`, `build.rs` (`tfiles_themes`) | tFiles only |
+| Cards / List switch beside the Drives heading on Home | `folder_view.rs` (`drives_head`) | tFiles only |
 
 Features go to upstream as pull requests first.
 
