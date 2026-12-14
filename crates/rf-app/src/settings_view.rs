@@ -6147,7 +6147,7 @@ fn update_card(p: &Palette, s: &Settings) -> AnyElement {
     use crate::installer::State;
     let state = crate::installer::state();
     let text = match &state {
-        State::NotInstalled => t!("tFiles kendini güncellemez: kaynaktan güncelleyin (scripts/tfiles-sync.ps1, sonra derleyin).").to_string(),
+        State::NotInstalled => t!("Bu kopya kurulum programıyla kurulmadı: güncellemeleri GitHub'dan indirin.").to_string(),
         State::Store => t!("Güncellemeleri Microsoft Store getirir.").to_string(),
         State::StoreUpdate => t!("Microsoft Store'da yeni sürüm var.").to_string(),
         State::Idle => t!("Güncellemeler GitHub'dan gelir.").to_string(),
@@ -6160,7 +6160,7 @@ fn update_card(p: &Palette, s: &Settings) -> AnyElement {
         State::Failed(e) => format!("{} {e}", t!("Denetlenemedi:")),
     };
     let control = match state {
-        State::NotInstalled => button("upd-web", p, t!("Nasıl güncellenir"), |_, _| open_url(TFILES_SYNC_URL)),
+        State::NotInstalled => button("upd-web", p, t!("Sürümler sayfası"), |_, _| open_url(RELEASES_URL)),
         // (the app's own page in the Store, Store ID 9N240DPGLG00: its updates are offered there)
         State::Store => h_flex()
             .gap_2()
@@ -6292,15 +6292,14 @@ fn download_update_now(cx: &mut App) {
     .detach();
 }
 
-// tFiles: the About page's source and issue links point at this fork (TriptoAfsin/tFiles). Releases and updates still come from
-// rustyfiles itself (`installer::REPO`), as this fork publishes no builds of its own.
+// tFiles: the About page's links, the release notes and the updates (`installer::REPO`) are this fork's (TriptoAfsin/tFiles):
+// its tfiles-release workflow publishes an installer and an update on every push to the tfiles branch.
 const REPO_URL: &str = "https://github.com/TriptoAfsin/tFiles";
 const SITE_URL: &str = "https://rustyfiles.com";
 const DISCORD_URL: &str = "https://discord.gg/K2banZ36zJ";
 const ISSUES_URL: &str = "https://github.com/TriptoAfsin/tFiles/issues/new";
-const TFILES_SYNC_URL: &str = "https://github.com/TriptoAfsin/tFiles/blob/tfiles/TFILES.md#staying-in-sync-with-upstream";
 const UPSTREAM_URL: &str = "https://github.com/gelenmedya/rustyfiles";
-const RELEASES_URL: &str = "https://github.com/gelenmedya/rustyfiles/releases";
+const RELEASES_URL: &str = "https://github.com/TriptoAfsin/tFiles/releases";
 
 /// The About page's top: the logo beside the name (the brand wordmark, as on rustyfiles.com and the speed test card), drawn once per
 /// theme at twice its size so it stays sharp up to 200 % scaling.
@@ -6332,8 +6331,7 @@ fn about(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
     let pp = *p;
     let s = cx.global::<Settings>().clone();
     // the Store edition is updated by the Store: the switches for our own updates have nothing to switch there
-    // (tFiles: a tFiles build has no updates of its own either, see installer::TFILES_NO_SELF_UPDATE)
-    let own_updates: Vec<AnyElement> = if rf_win::package::is_packaged() || crate::installer::TFILES_NO_SELF_UPDATE {
+    let own_updates: Vec<AnyElement> = if rf_win::package::is_packaged() {
         Vec::new()
     } else {
         vec![

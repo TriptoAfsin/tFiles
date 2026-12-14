@@ -32,7 +32,7 @@ the first four of which are now part of rustyfiles too.
 | The right-click menu's icon buttons can be ordinary rows, for a longer menu | Settings › Context menu | merged ([PR #2668](https://github.com/gelenmedya/rustyfiles/pull/2668)) |
 | Thirteen new themes, seven of them charcoal greys | Settings › Add-ons › Themes | merged ([PR #2679](https://github.com/gelenmedya/rustyfiles/pull/2679)) |
 | The tFiles logo, name on the About page, and links to this repository | Settings › About | tFiles only |
-| No self-update: a tFiles build never replaces itself with plain rustyfiles | Settings › About | tFiles only |
+| Its own releases: every push builds a Setup.exe, and installed tFiles updates itself from this repo, never from rustyfiles | Releases, Settings › About | tFiles only |
 
 ## Themes
 
@@ -52,8 +52,9 @@ cd tFiles
 cargo run --release -p rf-app --bin rustyfiles
 ```
 
-The program is still called `rustyfiles.exe` inside, so the code stays easy to merge with upstream. A tFiles build has its own
-logo and never updates itself; to get a newer version, sync and build again.
+The program is still called `rustyfiles.exe` inside, so the code stays easy to merge with upstream. To install it instead,
+get `tFiles-Setup.exe` from the [latest release](https://github.com/TriptoAfsin/tFiles/releases/latest): it takes the place of an
+installed rustyfiles (same settings) and then updates itself from this repo's releases.
 
 To try it without touching your real settings, give it an empty settings folder first:
 

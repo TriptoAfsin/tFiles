@@ -1,0 +1,101 @@
+name: tFiles release
+
+# tFiles: every push to the tfiles branch builds Windows x64, packs it with Velopack the way upstream's release.yml does
+# (Setup.exe, portable zip, update packages, our launcher in place of Velopack's stub) and publishes a GitHub release on this fork.
+# Installed tFiles copies update from those releases (installer::REPO). x64 only, unsigned: no SignPath, winget or VirusTotal,
+# which are upstream's accounts.
+#
+# The version is the workspace's (Cargo.toml), with the run number folded into the patch: 1.2.2 on run 7 is 1.2.20007. It always
+# grows (a later run, or a newer upstream version), and is above the upstream release it is built from, so Setup.exe installs over
+# an installed rustyfiles of that version. Up to 9999 runs per upstream version.
+on:
+  push:
+    branches: [tfiles]
+    # (docs only: nothing to install)
+    paths-ignore:
+      - "**.md"
+      - ".github/tfiles/**"
+      - "docs/**"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# one release at a time, in push order: each one packs its delta against the release before it
+concurrency:
+  group: tfiles-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        # the "stable" branch, pinned to its commit (as upstream's release.yml)
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca
+        with:
+          toolchain: stable
+      - name: Build cache
+        # v2, pinned to its commit. Saved here: tfiles is this fork's default branch, so every run can restore it.
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          shared-key: tfiles-x64
+      - name: Version
+        id: v
+        shell: pwsh
+        run: |
+          $m = Select-String -Path Cargo.toml -Pattern '^version = "(\d+)\.(\d+)\.(\d+)' | Select-Object -First 1
+          if (-not $m) { throw "no version in Cargo.toml" }
+          $g = $m.Matches[0].Groups
+          $run = [int]'${{ github.run_number }}'
+          if ($run -gt 9999) { throw "run number $run does not fit the patch scheme" }
+          $v = "$($g[1].Value).$($g[2].Value).$([int]$g[3].Value * 10000 + $run)"
+          Write-Host "version $v (from $($g[1].Value).$($g[2].Value).$($g[3].Value), run $run)"
+          "version=$v" | Out-File -Append $env:GITHUB_OUTPUT
+      - name: Build
+        # (the same programs as upstream's release: see release.yml for what each is)
+        run: cargo build --release --locked -p rf-app -p rf-dialog -p rf-shellguard -p rf-elevate -p rf-launcher
+      - name: Collect files
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory publish, launcher | Out-Null
+          $a = 'target/release'
+          Copy-Item "$a/rustyfiles.exe", "$a/directlook.exe", "$a/rustyfiles-shellguard.exe", "$a/rustyfiles-elevated.exe", "$a/rustyfiles_dialog.dll", LICENSE publish
+          # (the launcher takes the place of Velopack's stub while packing, scripts/vpk-sign.ps1: not one of the program files)
+          Copy-Item "$a/rustyfiles-launcher.exe" launcher
+      - name: Install vpk
+        # same version as the velopack crate in crates/rf-app/Cargo.toml
+        run: dotnet tool install -g vpk --version 1.2.161
+      - name: Previous release (for delta updates)
+        continue-on-error: true
+        run: vpk download github --repoUrl https://github.com/${{ github.repository }} --token ${{ github.token }}
+      - name: Pack
+        # The package id stays "rustyfiles": Setup.exe takes over an installed rustyfiles (same folder, settings and shell hooks),
+        # which is what this fork is for. The title, the icon and the splash are tFiles'.
+        run: vpk pack -u rustyfiles -v ${{ steps.v.outputs.version }} -p publish -e rustyfiles.exe --packTitle tFiles --packAuthors TriptoAfsin -i crates/rf-app/assets/rustyfiles.ico -s crates/rf-app/assets/splash.gif --splashProgressColor "#8CCB4E" --signParallel 1 --signTemplate "powershell -NoProfile -ExecutionPolicy Bypass -File ${{ github.workspace }}/scripts/vpk-sign.ps1 ${{ github.workspace }}/launcher/rustyfiles-launcher.exe {{file}}"
+      - name: Check that our launcher was packed
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $z = [IO.Compression.ZipFile]::OpenRead((Resolve-Path 'Releases/rustyfiles-win-Portable.zip'))
+          $e = $z.Entries | Where-Object FullName -eq 'rustyfiles.exe'
+          $tmp = New-TemporaryFile
+          [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $tmp.FullName, $true)
+          $z.Dispose()
+          if ((Get-FileHash $tmp.FullName).Hash -ne (Get-FileHash launcher/rustyfiles-launcher.exe).Hash) { throw "the root rustyfiles.exe is not our launcher" }
+      - name: Name the installer tFiles
+        # (a copy: Velopack's own files keep their names, the feed lists them)
+        shell: pwsh
+        run: Copy-Item Releases/rustyfiles-win-Setup.exe Releases/tFiles-Setup.exe
+      - name: Publish
+        run: vpk upload github --repoUrl https://github.com/${{ github.repository }} --token ${{ github.token }} --publish --releaseName "tFiles ${{ steps.v.outputs.version }}" --tag v${{ steps.v.outputs.version }} --targetCommitish ${{ github.sha }}
+      - name: Attach the tFiles-named installer and the notes
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = 'v${{ steps.v.outputs.version }}'
+          gh release upload $tag Releases/tFiles-Setup.exe --repo ${{ github.repository }} --clobber
+          $notes = "Built from ${{ github.sha }} on tfiles.`n`n" + (git log -1 --format=%B ${{ github.sha }})
+          gh release edit $tag --repo ${{ github.repository }} --notes $notes

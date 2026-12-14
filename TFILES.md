@@ -1,8 +1,7 @@
 # tFiles
 
 tFiles is a personal fork of [rustyfiles](https://github.com/gelenmedya/rustyfiles), the fast file manager for Windows
-and macOS written in Rust. The app itself is unchanged: it still calls itself rustyfiles, installs and updates the same
-way (except that it never updates itself), and every upstream change lands here too.
+and macOS written in Rust. It installs and updates the way rustyfiles does, from this fork's own releases, and every upstream change lands here too.
 
 ## What is different
 
@@ -16,7 +15,9 @@ way (except that it never updates itself), and every upstream change lands here 
 | About page links point at this repository | Settings › About | tFiles only |
 | The interface says "tFiles" where it names the app (settings, window title, tray); paths, file names and commands keep `rustyfiles` | `i18n.rs` (`tfiles_name`) | tFiles only |
 | About links to the original project ("Built on rustyfiles") | Settings › About | tFiles only |
-| A tFiles build never updates itself into plain rustyfiles | `installer.rs` (`TFILES_NO_SELF_UPDATE`) | tFiles only |
+| Every push to `tfiles` builds Windows x64 and publishes a release (Setup.exe + updates) on this fork; installed copies update from it, never from rustyfiles | `.github/workflows/tfiles-release.yml`, `installer.rs` (`REPO`), Settings › About | tFiles only |
+| The installer's splash is the tFiles wordmark | `crates/rf-app/assets/splash.gif`, `splash.webp` | tFiles only |
+| Upstream's workflows (CI, release, cache, badges, moderation, signing, VirusTotal) are switched off in this repo's Actions settings, not in the files, so syncing stays conflict-free | GitHub › Actions | tFiles only |
 | The repository page shows `.github/README.md`; upstream's `README.md` is left as it is | `.github/README.md` | tFiles only |
 | Task Manager, Open with and Properties name the app "tFiles" (the file is still `rustyfiles.exe`) | `crates/rf-app/rustyfiles.rc` | tFiles only |
 | The repository's themes come with the app and show up in Settings › Appearance › Theme folder, no store trip needed | `tfiles_themes.rs`, `build.rs` (`tfiles_themes`) | tFiles only |

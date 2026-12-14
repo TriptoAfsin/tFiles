@@ -10,7 +10,9 @@ use std::time::Duration;
 use velopack::sources::GithubSource;
 use velopack::{UpdateCheck, UpdateInfo, UpdateManager, VelopackApp};
 
-pub const REPO: &str = "https://github.com/gelenmedya/rustyfiles";
+/// tFiles: the updates come from this fork's releases, which `.github/workflows/tfiles-release.yml` publishes on every push to the
+/// tfiles branch, never from rustyfiles' own (one of those would replace tFiles with plain rustyfiles).
+pub const REPO: &str = "https://github.com/TriptoAfsin/tFiles";
 /// AppUserModelID of the installed app (Velopack names shortcuts "velopack.<pack id>").
 pub const APP_ID: &str = "velopack.rustyfiles";
 
@@ -275,15 +277,7 @@ pub fn takes_betas(switch_on: bool, this_version: &str) -> bool {
     switch_on || is_beta(this_version)
 }
 
-/// tFiles: a tFiles build never updates itself. The update feed is rustyfiles' releases, and installing one would replace this
-/// build, and the tFiles changes in it, with plain rustyfiles. tFiles is updated from source instead (scripts/tfiles-sync.ps1, then
-/// a build); an installed rustyfiles on the same machine keeps its own updates.
-pub const TFILES_NO_SELF_UPDATE: bool = true;
-
 fn manager() -> Option<UpdateManager> {
-    if TFILES_NO_SELF_UPDATE {
-        return None;
-    }
     let betas = takes_betas(BETAS.load(std::sync::atomic::Ordering::Relaxed), env!("CARGO_PKG_VERSION"));
     UpdateManager::new(GithubSource::new(REPO, None, betas), None, None).ok()
 }
@@ -511,11 +505,6 @@ pub fn spawn_checks(cx: &mut gpui_kit::App, changed: impl Fn(&mut gpui_kit::App)
     if rf_win::package::is_packaged() && !fake {
         log::info!("store edition: package {}", rf_win::package::full_name().unwrap_or_default());
         set(State::Store);
-    }
-    // tFiles: the About page says at once how a tFiles build is updated, instead of offering a check that cannot find anything
-    if TFILES_NO_SELF_UPDATE && !fake {
-        set(State::NotInstalled);
-        return;
     }
     if std::env::var_os("RUSTYFILES_CONFIG_DIR").is_some() && !fake {
         return;
