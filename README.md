@@ -1,3 +1,6 @@
+> **tFiles** is [TriptoAfsin](https://github.com/TriptoAfsin)'s own build of [rustyfiles](https://github.com/gelenmedya/rustyfiles):
+> the same app, kept in step with upstream, plus a few extras. What is different and how it stays in sync: **[TFILES.md](TFILES.md)**.
+
 <p align="center">
   <b>English</b> ·
   <a href="README.zh-CN.md">简体中文</a> ·

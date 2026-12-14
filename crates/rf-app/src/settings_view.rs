@@ -6248,10 +6248,12 @@ fn download_update_now(cx: &mut App) {
     .detach();
 }
 
-const REPO_URL: &str = "https://github.com/gelenmedya/rustyfiles";
+// tFiles: the About page's source and issue links point at this fork (TriptoAfsin/tFiles). Releases and updates still come from
+// rustyfiles itself (`installer::REPO`), as this fork publishes no builds of its own.
+const REPO_URL: &str = "https://github.com/TriptoAfsin/tFiles";
 const SITE_URL: &str = "https://rustyfiles.com";
 const DISCORD_URL: &str = "https://discord.gg/K2banZ36zJ";
-const ISSUES_URL: &str = "https://github.com/gelenmedya/rustyfiles/issues/new";
+const ISSUES_URL: &str = "https://github.com/TriptoAfsin/tFiles/issues/new";
 const RELEASES_URL: &str = "https://github.com/gelenmedya/rustyfiles/releases";
 
 /// The About page's top: the logo beside the name (the brand wordmark, as on rustyfiles.com and the speed test card), drawn once per
