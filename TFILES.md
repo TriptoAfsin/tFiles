@@ -8,10 +8,10 @@ way (except that it never updates itself), and every upstream change lands here 
 
 | Change | Where | Status |
 |---|---|---|
-| Home can list the drives as rows, like This PC's Details view | Settings › Appearance › Home sections | [upstream PR #2661](https://github.com/gelenmedya/rustyfiles/pull/2661) |
-| Selected tab, address bar and command bar can take the accent colour | Settings › Appearance › Theme | [upstream PR #2665](https://github.com/gelenmedya/rustyfiles/pull/2665) |
-| The menu's icon buttons can be ordinary rows instead | Settings › Menu | [upstream PR #2668](https://github.com/gelenmedya/rustyfiles/pull/2668) |
-| Thirteen new themes, seven of them charcoal greys | Settings › Add-ons › Themes | [upstream PR #2679](https://github.com/gelenmedya/rustyfiles/pull/2679) |
+| Home can list the drives as rows, like This PC's Details view | Settings › Appearance › Home sections | merged upstream ([PR #2661](https://github.com/gelenmedya/rustyfiles/pull/2661)) |
+| Selected tab, address bar and command bar can take the accent colour | Settings › Appearance › Theme | merged upstream ([PR #2665](https://github.com/gelenmedya/rustyfiles/pull/2665)) |
+| The menu's icon buttons can be ordinary rows instead | Settings › Menu | merged upstream ([PR #2668](https://github.com/gelenmedya/rustyfiles/pull/2668)) |
+| Thirteen new themes, seven of them charcoal greys | Settings › Add-ons › Themes | merged upstream ([PR #2679](https://github.com/gelenmedya/rustyfiles/pull/2679)) |
 | The tFiles logo (app icon) and the tFiles name on the About page | `crates/rf-app/assets/rustyfiles*.svg`, `.ico`, `.png` | tFiles only |
 | About page links point at this repository | Settings › About | tFiles only |
 | The interface says "tFiles" where it names the app (settings, window title, tray); paths, file names and commands keep `rustyfiles` | `i18n.rs` (`tfiles_name`) | tFiles only |
@@ -19,7 +19,7 @@ way (except that it never updates itself), and every upstream change lands here 
 | A tFiles build never updates itself into plain rustyfiles | `installer.rs` (`TFILES_NO_SELF_UPDATE`) | tFiles only |
 | The repository page shows `.github/README.md`; upstream's `README.md` is left as it is | `.github/README.md` | tFiles only |
 
-Features go to upstream as pull requests first; this table lists them until they are merged there.
+Features go to upstream as pull requests first.
 
 ## Branches
 

@@ -21,16 +21,16 @@
 
 tFiles is everything rustyfiles is: tabs, dual panes, archives that open like folders, a preview on <kbd>Space</kbd> and a
 folder of 100,000 files open in a blink. Every upstream change lands here too. On top of that it carries the changes below,
-most of which are also offered to rustyfiles as pull requests.
+the first four of which are now part of rustyfiles too.
 
 ## What's different
 
 | Change | Where to find it | Upstream |
 |---|---|---|
-| Home can list the drives as rows, like This PC's Details view | Settings › Appearance › Home sections | [PR #2661](https://github.com/gelenmedya/rustyfiles/pull/2661) |
-| The selected tab, address bar and command bar can take the accent colour | Settings › Appearance › Theme | [PR #2665](https://github.com/gelenmedya/rustyfiles/pull/2665) |
-| The right-click menu's icon buttons can be ordinary rows, for a longer menu | Settings › Context menu | [PR #2668](https://github.com/gelenmedya/rustyfiles/pull/2668) |
-| Thirteen new themes, seven of them charcoal greys | Settings › Add-ons › Themes | [PR #2679](https://github.com/gelenmedya/rustyfiles/pull/2679) |
+| Home can list the drives as rows, like This PC's Details view | Settings › Appearance › Home sections | merged ([PR #2661](https://github.com/gelenmedya/rustyfiles/pull/2661)) |
+| The selected tab, address bar and command bar can take the accent colour | Settings › Appearance › Theme | merged ([PR #2665](https://github.com/gelenmedya/rustyfiles/pull/2665)) |
+| The right-click menu's icon buttons can be ordinary rows, for a longer menu | Settings › Context menu | merged ([PR #2668](https://github.com/gelenmedya/rustyfiles/pull/2668)) |
+| Thirteen new themes, seven of them charcoal greys | Settings › Add-ons › Themes | merged ([PR #2679](https://github.com/gelenmedya/rustyfiles/pull/2679)) |
 | The tFiles logo, name on the About page, and links to this repository | Settings › About | tFiles only |
 | No self-update: a tFiles build never replaces itself with plain rustyfiles | Settings › About | tFiles only |
 
