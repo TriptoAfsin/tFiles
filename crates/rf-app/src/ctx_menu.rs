@@ -194,7 +194,8 @@ impl FolderView {
         let Some(dir) = self.menu_dir(&items) else { return };
         let background = background || items.is_empty();
         let me = cx.entity().downgrade();
-        let menu = if background { self.background_menu(&me, &dir, cx) } else { self.items_menu(&me, &dir, &items, cx) };
+        let pal = crate::theme::Palette::for_window(window);
+        let menu = if background { self.background_menu(&me, &dir, pal.accent, pal.dark, cx) } else { self.items_menu(&me, &dir, &items, cx) };
         // "Show more options": held back where it came back empty the last time for the same kind of item, so that it does not show
         // for a moment and go (issue 368); it is added when something comes after all. (Not with the shell's items in the menu
         // itself: there is no row to hold back.) It is taken out before the menu's window is made: taken out after, the window
@@ -862,80 +863,131 @@ impl FolderView {
         v
     }
 
-    fn background_menu(&self, me: &Me, dir: &std::path::Path, cx: &mut Context<Self>) -> Menu {
+    fn background_menu(&self, me: &Me, dir: &std::path::Path, accent: Hsla, dark: bool, cx: &mut Context<Self>) -> Menu {
+        use crate::icons::Category;
+        use crate::settings::MenuStyle;
         let mode = self.view_mode;
         let sort = self.sort;
         let group = self.group;
         let mp = cx.global::<crate::settings::Settings>().menu.clone();
+        // tFiles' menu styles (Settings › Menu › "Menu style"): Classic is the menu as it always was. The two grouped ones fold
+        // the less used rows into submenus, as Nilesoft Shell's Explorer menu does, and colour the icons: by what the command is
+        // about (the file kinds' colours, so they match the rows of the list), or all in the accent colour.
+        let style = mp.style;
+        let grouped = style != MenuStyle::Classic;
+        let kind = |c: Category| crate::theme::kind_color(c, dark);
+        let (view_c, refresh_c, term_c, clip_c, manage_c, git_c, edit_c) =
+            (kind(Category::Document), kind(Category::Spreadsheet), kind(Category::Audio), kind(Category::Code), kind(Category::Image), kind(Category::Pdf), kind(Category::Audio));
+        let ic = move |l: L, c: Hsla| match style {
+            MenuStyle::Classic => icon(l),
+            MenuStyle::Nilesoft => MenuIcon::Tinted(l, c),
+            MenuStyle::Accent => MenuIcon::Tinted(l, accent),
+        };
+        // rows that go into a submenu in the grouped styles; in Classic they stay where they always were
+        let mut copy_rows: Vec<Item> = Vec::new();
+        let mut term_rows: Vec<Item> = Vec::new();
+        let mut manage_rows: Vec<Item> = Vec::new();
         let mut v: Vec<Item> = Vec::new();
-        v.push(Item::sub(t!("Sayfa düzeni"), icon(L::LayoutGrid), layout_items(me, mode, self.grid_style, cx)));
-        v.push(Item::sub(t!("Sırala"), icon(L::ArrowUpDown), sort_items(me, sort, self.sort_offers(cx), self.property_sort_items(me, cx))));
+        let mut layout = layout_items(me, mode, self.grid_style, cx);
+        let show_hidden = self.filter.show_hidden;
+        let hidden_row = mp.show_hidden.then(|| {
+            Item::action(t!("Gizli öğeleri göster"), ic(L::Eye, view_c), act(me, |v, _, cx| v.toggle_hidden(cx))).checked(show_hidden).hint(crate::keymap_editor::menu_keys("Ctrl+H", cx))
+        });
+        if style == MenuStyle::Nilesoft {
+            // Nilesoft's "View": the layouts, and showing hidden items, which is about what is seen too
+            if let Some(h) = hidden_row.clone() {
+                layout.push(Item::Separator);
+                layout.push(h);
+            }
+            v.push(Item::sub(t!("Görüntüle"), ic(L::LayoutGrid, view_c), layout));
+        } else {
+            v.push(Item::sub(t!("Sayfa düzeni"), ic(L::LayoutGrid, view_c), layout));
+        }
+        v.push(Item::sub(t!("Sırala"), ic(L::ArrowUpDown, view_c), sort_items(me, sort, self.sort_offers(cx), self.property_sort_items(me, cx))));
         let mut group_menu = group_items(me, group, self.items_have_paths());
         group_menu.extend(self.property_group_items(me, cx));
-        v.push(Item::sub(t!("Gruplandır"), icon(L::ListTree), group_menu));
+        v.push(Item::sub(t!("Gruplandır"), ic(L::ListTree, view_c), group_menu));
         if mp.refresh {
-            v.push(Item::action(t!("Yenile"), icon(L::RotateCw), act(me, |v, _, cx| v.refresh(cx))).hint(crate::keymap_editor::menu_keys("Ctrl+R", cx)));
+            v.push(Item::action(t!("Yenile"), ic(L::RotateCw, refresh_c), act(me, |v, _, cx| v.refresh(cx))).hint(crate::keymap_editor::menu_keys("Ctrl+R", cx)));
         }
-        if cx.global::<crate::settings::Settings>().menu.select {
-            v.push(Item::sub(t!("Seç"), icon(L::SquareCheck), select_items(me, !self.selected.is_empty(), self.is_compared(), cx)));
+        let select_row = cx
+            .global::<crate::settings::Settings>()
+            .menu
+            .select
+            .then(|| Item::sub(t!("Seç"), ic(L::SquareCheck, view_c), select_items(me, !self.selected.is_empty(), self.is_compared(), cx)));
+        if !grouped {
+            v.extend(select_row.clone());
         }
         v.push(Item::Separator);
         // what Ctrl+Z and Ctrl+Y would do, when there is something (issue 55: Explorer's "Undo Delete")
         let (undo, redo) = crate::undo::next_labels();
+        let mut edit_rows: Vec<Item> = Vec::new();
         if undo.is_some() {
-            v.push(Item::action(undo_text(undo), icon(L::Undo2), |_, cx| crate::undo::undo(cx)).hint(crate::keymap_editor::menu_keys("Ctrl+Z", cx)));
+            edit_rows.push(Item::action(undo_text(undo), ic(L::Undo2, edit_c), |_, cx| crate::undo::undo(cx)).hint(crate::keymap_editor::menu_keys("Ctrl+Z", cx)));
         }
         if redo.is_some() {
-            v.push(Item::action(redo_text(redo), icon(L::Redo2), |_, cx| crate::undo::redo(cx)).hint(crate::keymap_editor::menu_keys("Ctrl+Y", cx)));
+            edit_rows.push(Item::action(redo_text(redo), ic(L::Redo2, edit_c), |_, cx| crate::undo::redo(cx)).hint(crate::keymap_editor::menu_keys("Ctrl+Y", cx)));
         }
         let fallback = Rc::new(own_new_items(me));
-        v.push(Item::Sub { hint: None, mnemonic: None, label: t!("Yeni").into(), icon: icon(L::CirclePlus), items: Sub::Pending { key: "new", fallback: Some(fallback) }, click: None });
+        let new_row = Item::Sub { hint: None, mnemonic: None, label: t!("Yeni").into(), icon: ic(L::CirclePlus, accent), items: Sub::Pending { key: "new", fallback: Some(fallback) }, click: None };
         // (the archive's top level is the archive FILE, which exists: only a real folder is not inside one, issue 447)
         let in_archive = crate::archive_view::split(dir).is_some() && !dir.is_dir();
-        if !in_archive {
-            v.push(Item::action(t!("Kısayol yapıştır"), icon(L::ClipboardPaste), act(me, |v, w, cx| v.paste_shortcuts(w, cx))).enabled(rf_win::clipboard::has_files()));
+        let paste_row = (!in_archive)
+            .then(|| Item::action(t!("Kısayol yapıştır"), ic(L::ClipboardPaste, clip_c), act(me, |v, w, cx| v.paste_shortcuts(w, cx))).enabled(rf_win::clipboard::has_files()));
+        if !grouped {
+            v.extend(edit_rows.drain(..));
+            v.push(new_row.clone());
+            v.extend(paste_row.clone());
         }
         // HyperDownload installed: a link downloaded into this folder (it was only in the command palette)
         if !in_archive && !rf_win::ftp::is_remote(dir) && crate::addons::installed(crate::hyperdownload::ID).is_some() {
-            v.push(Item::action(t!("Bağlantıdan indir…"), icon(L::Download), act(me, |v, w, cx| v.download_from_link(w, cx))));
+            let row = Item::action(t!("Bağlantıdan indir…"), ic(L::Download, manage_c), act(me, |v, w, cx| v.download_from_link(w, cx)));
+            if grouped { manage_rows.push(row) } else { v.push(row) }
         }
         let d = dir.to_path_buf();
-        v.push(Item::action(t!("Kenar çubuğuna sabitle"), icon(L::Pin), act(me, move |v, _, cx| v.pin(d.clone(), cx))));
-        v.push(Item::action(t!("Yolu kopyala"), icon(L::ClipboardCopy), act(me, |v, _, cx| v.copy_path(cx))));
+        let pin_row = Item::action(t!("Kenar çubuğuna sabitle"), ic(L::Pin, manage_c), act(me, move |v, _, cx| v.pin(d.clone(), cx)));
+        if !grouped {
+            v.push(pin_row.clone());
+        }
+        let row = Item::action(t!("Yolu kopyala"), ic(L::ClipboardCopy, clip_c), act(me, |v, _, cx| v.copy_path(cx)));
+        if grouped { copy_rows.push(row) } else { v.push(row) }
         let folder = dir.to_path_buf();
-        v.push(Item::action(t!("Adı kopyala"), icon(L::ClipboardCopy), move |_, cx| crate::ops::copy_folder_name(&folder, cx)));
+        let row = Item::action(t!("Adı kopyala"), ic(L::ClipboardCopy, clip_c), move |_, cx| crate::ops::copy_folder_name(&folder, cx));
+        if grouped { copy_rows.push(row) } else { v.push(row) }
         if !self.is_search() && !crate::archive_view::is_browsable_path(dir) && !rf_win::ftp::is_remote(dir) {
             let d = dir.to_path_buf();
-            v.push(Item::action(t!("Disk kullanımını göster"), icon(L::ChartPie), act(me, move |_, _, cx| {
+            let row = Item::action(t!("Disk kullanımını göster"), ic(L::ChartPie, manage_c), act(me, move |_, _, cx| {
                 cx.emit(FolderEvent::OpenInNewTab(Location::DiskUsage(d.clone())))
-            })));
+            }));
+            if grouped { manage_rows.push(row) } else { v.push(row) }
         }
-        let show_hidden = self.filter.show_hidden;
-        if mp.show_hidden {
-            v.push(Item::action(t!("Gizli öğeleri göster"), icon(L::Eye), act(me, |v, _, cx| v.toggle_hidden(cx))).checked(show_hidden).hint(crate::keymap_editor::menu_keys("Ctrl+H", cx)));
+        if !grouped {
+            v.extend(hidden_row.clone());
+            v.push(Item::Separator);
         }
-        v.push(Item::Separator);
         // (the switch under Settings › Context menu takes it out of the background's menu too, issue 2335; the tab's menu keeps it)
         if mp.terminal && can_open_terminal(dir) {
             let d = dir.to_path_buf();
             // "as administrator" is the row's side button, not a row of its own
             let da = d.clone();
-            v.push(
-                Item::action(t!("Terminalde aç"), icon(L::SquareTerminal), move |_, _| open_terminal(d.clone()))
-                    .hint(crate::keymap_editor::menu_keys("Ctrl+Shift+`", cx))
-                    .side(L::ShieldCheck, t!("Terminalde yönetici olarak aç"), true, move |_, _| open_terminal_admin(da.clone())),
-            );
+            let row = Item::action(t!("Terminalde aç"), ic(L::SquareTerminal, term_c), move |_, _| open_terminal(d.clone()))
+                .hint(crate::keymap_editor::menu_keys("Ctrl+Shift+`", cx))
+                .side(L::ShieldCheck, t!("Terminalde yönetici olarak aç"), true, move |_, _| open_terminal_admin(da.clone()));
+            if grouped { term_rows.push(row) } else { v.push(row) }
             if crate::addons::installed(INALTERM).is_some() {
                 let d = dir.to_path_buf();
-                v.push(Item::action(t!("inalterm'de aç"), icon(L::SquareTerminal), move |_, _| open_in_inalterm(d.clone())));
+                let row = Item::action(t!("inalterm'de aç"), ic(L::SquareTerminal, term_c), move |_, _| open_in_inalterm(d.clone()));
+                if grouped { term_rows.push(row) } else { v.push(row) }
             }
         }
         // the folder organizer: only where the folder has rules
         if !self.is_search() && crate::organizer::has_rules_for(dir, cx) {
             let d = dir.to_path_buf();
-            v.push(Item::action(t!("Klasörü düzenle"), icon(L::WandSparkles), move |w, cx| crate::organizer::organize_folder(d.clone(), w, cx)));
+            let row = Item::action(t!("Klasörü düzenle"), ic(L::WandSparkles, manage_c), move |w, cx| crate::organizer::organize_folder(d.clone(), w, cx));
+            if grouped { manage_rows.insert(0, row) } else { v.push(row) }
         }
         // Git (Files: initialize / clone from the folder background)
+        let mut git_row = None;
         if !self.is_search() && !crate::archive_view::is_browsable_path(dir) && mp.git_menu {
             let mut git_items = Vec::new();
             // (inside a repository there is nothing to start and nothing to clone into: issue 1923 found "Clone repository" offered
@@ -947,8 +999,50 @@ impl FolderView {
                 git_items.push(Item::action(t!("Depoyu klonla…"), icon(L::GitFork), move |w, cx| crate::git_ui::clone_dialog(m.clone(), d.clone(), w, cx)));
             }
             if !git_items.is_empty() {
-                v.push(Item::sub("Git", icon(L::GitBranch), git_items));
+                git_row = Some(Item::sub("Git", ic(L::GitBranch, git_c), git_items));
             }
+        }
+        match style {
+            MenuStyle::Classic => v.extend(git_row),
+            // Nilesoft's order: the tools in their submenus, then making things (select, new), then the clipboard and undo
+            MenuStyle::Nilesoft => {
+                if !term_rows.is_empty() {
+                    v.push(Item::sub("Terminal", ic(L::SquareTerminal, term_c), term_rows));
+                }
+                v.push(Item::sub(t!("Yolu kopyala"), ic(L::ClipboardCopy, clip_c), copy_rows));
+                manage_rows.push(pin_row);
+                v.push(Item::sub(t!("Dosya yönetimi"), ic(L::FolderOpen, manage_c), manage_rows));
+                v.extend(git_row);
+                v.push(Item::Separator);
+                v.extend(select_row);
+                v.push(new_row);
+                v.push(Item::Separator);
+                v.extend(paste_row);
+                v.extend(edit_rows);
+            }
+            // fewer submenus: what is used every day stays at the top level, the rest is under Copy and Tools
+            MenuStyle::Accent => {
+                v.extend(select_row);
+                v.push(Item::Separator);
+                v.push(new_row);
+                v.extend(edit_rows);
+                v.extend(paste_row);
+                v.push(Item::Separator);
+                v.push(Item::sub(t!("Kopyala"), ic(L::ClipboardCopy, clip_c), copy_rows));
+                let mut tools = term_rows;
+                tools.extend(manage_rows);
+                tools.extend(git_row);
+                if !tools.is_empty() {
+                    v.push(Item::sub(t!("Araçlar"), ic(L::Wrench, manage_c), tools));
+                }
+                v.push(pin_row);
+                v.extend(hidden_row);
+            }
+        }
+        // (a block can end up empty in the grouped styles: no doubled or trailing separators)
+        v.dedup_by(|a, b| matches!(a, Item::Separator) && matches!(b, Item::Separator));
+        if matches!(v.last(), Some(Item::Separator)) {
+            v.pop();
         }
         v.push(Item::Separator);
         v.push(Item::Sub { hint: None, mnemonic: None, label: t!("Diğer seçenekleri göster").into(), icon: icon(L::Ellipsis), items: Sub::Pending { key: "more", fallback: None }, click: None });

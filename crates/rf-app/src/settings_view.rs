@@ -2196,6 +2196,23 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
             |s, v| s.menu.program_commands = v,
         ),
     ));
+    v.push(card(
+        p,
+        L::Palette,
+        t!("Menü stili"),
+        Some(t!("Boş alanın menüsü: bugünkü gibi, ya da komutları alt menülerde toplanmış ve renkli simgelerle (Nilesoft Shell gibi).")),
+        dropdown(
+            "menu-style",
+            p,
+            s.menu.style,
+            vec![
+                (crate::settings::MenuStyle::Classic, t!("Klasik").to_string()),
+                (crate::settings::MenuStyle::Nilesoft, t!("Gruplu, türüne göre renkli").to_string()),
+                (crate::settings::MenuStyle::Accent, t!("Gruplu, vurgu renginde").to_string()),
+            ],
+            |s, v| s.menu.style = v,
+        ),
+    ));
     v.push(hidden_commands_card(p, s));
     v.push(card(
         p,

@@ -23,6 +23,7 @@ and macOS written in Rust. It installs and updates the way rustyfiles does, from
 | The repository's themes come with the app and show up in Settings › Appearance › Theme folder, no store trip needed | `tfiles_themes.rs`, `build.rs` (`tfiles_themes`) | tFiles only |
 | Cards / List switch beside the Drives heading on Home | `folder_view.rs` (`drives_head`) | tFiles only |
 | Faster right-click menu: the shell extensions are loaded a few seconds after start, and "Prepare the menu ahead" waits 150 ms instead of 350 | `ctx_menu.rs` (`warm_shell_menu`, `PREPARE_AFTER`) | tFiles only |
+| Menu style (Settings › Menu): Classic, or the empty-space menu grouped into submenus like Nilesoft Shell with icons coloured by kind or in the accent colour | `settings.rs` (`MenuStyle`), `ctx_menu.rs` (`background_menu`) | tFiles only |
 
 Features go to upstream as pull requests first.
 

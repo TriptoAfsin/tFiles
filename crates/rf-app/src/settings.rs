@@ -69,6 +69,20 @@ pub enum ProgramCommands {
     Classic,
 }
 
+/// How the menu of a folder's empty space is laid out (Settings › Menu › "Menu style"). tFiles: a user asked for the look of
+/// Nilesoft Shell's Explorer menu (few top-level rows, the rest grouped in submenus, coloured icons) and wanted two versions of it
+/// to choose from. Classic is today's menu, so nothing changes until it is picked.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum MenuStyle {
+    #[default]
+    Classic,
+    /// Grouped into Terminal, Copy path, File manage and Git, each icon coloured by what the command is about.
+    Nilesoft,
+    /// Grouped into Copy and Tools, every icon in the accent colour, so the menu follows the accent that is picked.
+    Accent,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum DefaultView {
@@ -662,6 +676,8 @@ pub struct MenuPrefs {
     pub prefer_classic_commands: bool,
     /// Which programs' commands are listed (Settings › Menu): both menus', Windows 11's new menu's, or the classic one's.
     pub program_commands: ProgramCommands,
+    /// The empty-space menu's layout and icon colours ([`MenuStyle`]).
+    pub style: MenuStyle,
     /// Programs' commands left out one by one (Settings › Menu › "Hidden commands"), by name: without access keys, a trailing
     /// ellipsis or case, as `ctx_menu::plain_title` gives it.
     pub hidden_commands: Vec<String>,
@@ -710,6 +726,7 @@ impl Default for MenuPrefs {
             quick_as_rows: false,
             prefer_classic_commands: false,
             program_commands: ProgramCommands::Both,
+            style: MenuStyle::Classic,
             hidden_commands: Vec::new(),
             always_classic: false,
             shift_classic: false,
