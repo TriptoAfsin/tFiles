@@ -652,6 +652,10 @@ pub struct MenuPrefs {
     pub git_menu: bool,
     /// Shell extensions under "Show more options" (off = listed at the bottom of the menu).
     pub shell_submenu: bool,
+    /// The row of icon buttons at the top of a menu (cut, copy, paste, rename, share, delete, properties) is gone, and its commands are
+    /// ordinary rows with their names and keys at the top of the menu instead. Off. A user asked on 2026-12-14 to turn that row off
+    /// ("not that useful to me") and for a longer menu.
+    pub quick_as_rows: bool,
     /// A program that puts the same command into Windows 11's new menu and into the classic one (NanaZip does) is listed once: with
     /// this on the classic entry is the one kept, else the new one, as Windows' own first menu shows it. A user on Discord,
     /// 2026-11-24: "Only one item should be present, and we need a switch to select the preference (classic vs. modern)".
@@ -703,6 +707,7 @@ impl Default for MenuPrefs {
             move_to: false,
             git_menu: true,
             shell_submenu: true,
+            quick_as_rows: false,
             prefer_classic_commands: false,
             program_commands: ProgramCommands::Both,
             hidden_commands: Vec::new(),
@@ -917,6 +922,9 @@ pub struct Settings {
     /// The Home page's drives are three groups, as in This PC: local disks, removable drives (USB, discs) and network drives (off: one list).
     /// A group can be hidden on its own with `home_hidden` ("drives_local", "drives_removable", "drives_network").
     pub home_split_drives: bool,
+    /// The Home page's drives are rows of a table, as This PC's Details view has them (name, a bar of how full, total size, free
+    /// space, file system), instead of cards. Off. A user asked for it on 2026-12-14, with a picture of This PC.
+    pub home_drives_list: bool,
     /// "Clear" on Home's recent items: only items used after this moment are listed (Windows'
     /// own list of recent items is left alone).
     pub recent_cleared_ms: i64,
@@ -1000,6 +1008,12 @@ pub struct Settings {
     pub hidden_places: Vec<String>,
     /// The accent colour of rustyfiles as "#RRGGBB"; empty: Windows' own accent (Settings > Appearance).
     pub accent_color: String,
+    /// A light wash of the accent colour over parts of the window's top, each on its own switch (Settings › Appearance › Theme): the
+    /// selected tab, the address bar and the command bar. All off. A user asked on 2026-12-14 for "accent colour in the header or a
+    /// few other elements of the UI", with a switch for each; the whole tab row in the accent was tried and found too much.
+    pub accent_active_tab: bool,
+    pub accent_address_bar: bool,
+    pub accent_commandbar: bool,
     /// The user's own programs for kinds of files (Settings > File types; `rf_core::openrules`): the first program of a list opens
     /// such a file on a double click, all of them stand first under "Open with". Only rustyfiles follows them.
     pub open_rules: Vec<rf_core::openrules::OpenRule>,
@@ -1731,6 +1745,10 @@ pub struct Settings {
     pub dock_tray_compact: bool,
     /// The tray icons in two rows at their usual size (off). Issue 34: compact was too small on a wide screen.
     pub dock_tray_two_rows: bool,
+    /// Every tray icon of the right island stands in the strip at all times (off): no cap, no chevron, nothing waits in the hidden-icons
+    /// panel. The strip grows to the left as far as its icons need, and the island's width follows. A dock that is off by default
+    /// (a new setting) and has its own switch on the Dock page and in the island's menu.
+    pub dock_tray_all_icons: bool,
     /// Turning the mouse wheel over a running app's icon in the dock turns that app's own sound level up or down (on; issue 21).
     pub dock_scroll_volume: bool,
     /// How much the dock's icons grow under the pointer (off / subtle / full).
@@ -1931,6 +1949,7 @@ impl Default for Settings {
             drive_place_icons: Vec::new(),
             home_hidden: Vec::new(),
             home_split_drives: false,
+            home_drives_list: false,
             recent_cleared_ms: 0,
             recent_removed: Vec::new(),
             search_history: Vec::new(),
@@ -1960,6 +1979,9 @@ impl Default for Settings {
             hidden_drives: Vec::new(),
             hidden_places: Vec::new(),
             accent_color: String::new(),
+            accent_active_tab: false,
+            accent_address_bar: false,
+            accent_commandbar: false,
             open_rules: Vec::new(),
             open_packaged_alone: false,
             run_in_background: true,
@@ -2256,6 +2278,7 @@ impl Default for Settings {
             dock_win_search: false,
             dock_tray_compact: false,
             dock_tray_two_rows: false,
+            dock_tray_all_icons: false,
             dock_scroll_volume: true,
             dock_magnify: DockMagnify::Full,
             dock_hover_previews: true,
