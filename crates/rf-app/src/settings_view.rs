@@ -6147,7 +6147,7 @@ fn update_card(p: &Palette, s: &Settings) -> AnyElement {
     use crate::installer::State;
     let state = crate::installer::state();
     let text = match &state {
-        State::NotInstalled => t!("Bu kopya kurulum programıyla kurulmadı: güncellemeleri GitHub'dan indirin.").to_string(),
+        State::NotInstalled => t!("tFiles kendini güncellemez: kaynaktan güncelleyin (scripts/tfiles-sync.ps1, sonra derleyin).").to_string(),
         State::Store => t!("Güncellemeleri Microsoft Store getirir.").to_string(),
         State::StoreUpdate => t!("Microsoft Store'da yeni sürüm var.").to_string(),
         State::Idle => t!("Güncellemeler GitHub'dan gelir.").to_string(),
@@ -6160,7 +6160,7 @@ fn update_card(p: &Palette, s: &Settings) -> AnyElement {
         State::Failed(e) => format!("{} {e}", t!("Denetlenemedi:")),
     };
     let control = match state {
-        State::NotInstalled => button("upd-web", p, t!("Sürümler sayfası"), |_, _| open_url(RELEASES_URL)),
+        State::NotInstalled => button("upd-web", p, t!("Nasıl güncellenir"), |_, _| open_url(TFILES_SYNC_URL)),
         // (the app's own page in the Store, Store ID 9N240DPGLG00: its updates are offered there)
         State::Store => h_flex()
             .gap_2()
@@ -6298,6 +6298,8 @@ const REPO_URL: &str = "https://github.com/TriptoAfsin/tFiles";
 const SITE_URL: &str = "https://rustyfiles.com";
 const DISCORD_URL: &str = "https://discord.gg/K2banZ36zJ";
 const ISSUES_URL: &str = "https://github.com/TriptoAfsin/tFiles/issues/new";
+const TFILES_SYNC_URL: &str = "https://github.com/TriptoAfsin/tFiles/blob/tfiles/TFILES.md#staying-in-sync-with-upstream";
+const UPSTREAM_URL: &str = "https://github.com/gelenmedya/rustyfiles";
 const RELEASES_URL: &str = "https://github.com/gelenmedya/rustyfiles/releases";
 
 /// The About page's top: the logo beside the name (the brand wordmark, as on rustyfiles.com and the speed test card), drawn once per
@@ -6330,7 +6332,8 @@ fn about(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
     let pp = *p;
     let s = cx.global::<Settings>().clone();
     // the Store edition is updated by the Store: the switches for our own updates have nothing to switch there
-    let own_updates: Vec<AnyElement> = if rf_win::package::is_packaged() {
+    // (tFiles: a tFiles build has no updates of its own either, see installer::TFILES_NO_SELF_UPDATE)
+    let own_updates: Vec<AnyElement> = if rf_win::package::is_packaged() || crate::installer::TFILES_NO_SELF_UPDATE {
         Vec::new()
     } else {
         vec![
@@ -6359,14 +6362,17 @@ fn about(p: &Palette, cx: &mut App) -> Vec<AnyElement> {
         card(
             p,
             L::FolderOpen,
-            "rustyfiles",
+            "tFiles",
             Some(&version),
-            button("copy-ver", p, t!("Kopyala"), move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(format!("rustyfiles {ver}")))),
+            button("copy-ver", p, t!("Kopyala"), move |_, cx| cx.write_to_clipboard(ClipboardItem::new_string(format!("tFiles {ver} (rustyfiles)")))),
         ),
         update_card(p, &s),
         section(p, "GitHub"),
         link_row(p, "gh-star", L::Star, t!("GitHub'da yıldız ver"), Some(t!("rustyfiles işinize yarıyorsa başkalarının da bulmasına yardım eder.")), |_, _| open_url(REPO_URL)),
-        link_row(p, "coffee", L::Coffee, t!("Geliştiriciye bir kahve ısmarla"), Some(t!("rustyfiles'ı tek başıma geliştiriyorum; her destek, devam etmeme yardım eder.")), |_, _| open_url(crate::installer::DONATE)),
+        // tFiles: this supports rustyfiles' developer, so it names rustyfiles (not through t!, which would show tFiles)
+        link_row(p, "coffee", L::Coffee, "Buy rustyfiles' developer a coffee", Some("rustyfiles is built by one developer; every bit of support helps it carry on."), |_, _| open_url(crate::installer::DONATE)),
+        // tFiles: the project it is built on, by name (not through t!, which would show it as tFiles)
+        link_row(p, "gh-upstream", L::GitFork, "Built on rustyfiles", Some("The original project by Özer Güzel: gelenmedya/rustyfiles on GitHub."), |_, _| open_url(UPSTREAM_URL)),
         link_row(p, "gh-issue", L::MessageSquare, t!("Hata bildir ya da öneride bulun"), None, |_, _| open_url(ISSUES_URL)),
         link_row(p, "gh-notes", L::ScrollText, t!("Sürüm notları"), None, |_, _| open_url(RELEASES_URL)),
         section(p, t!("Topluluk")),

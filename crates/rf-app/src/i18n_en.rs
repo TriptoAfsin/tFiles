@@ -954,6 +954,8 @@ pub const EN: &[(&str, &str)] = &[
     ("Yeniden başlatınca uygulanır.", "It is applied when you restart."),
     ("Denetlenemedi:", "Could not check:"),
     ("Sürümler sayfası", "Releases page"),
+    ("tFiles kendini güncellemez: kaynaktan güncelleyin (scripts/tfiles-sync.ps1, sonra derleyin).", "tFiles doesn't update itself: update it from source (scripts/tfiles-sync.ps1, then build)."),
+    ("Nasıl güncellenir", "How to update"),
     ("Yeniden başlat ve güncelle", "Restart and update"),
     ("Güncellemeleri denetle", "Check for updates"),
     ("Güncellemeler", "Updates"),

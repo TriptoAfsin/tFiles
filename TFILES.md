@@ -2,7 +2,7 @@
 
 tFiles is a personal fork of [rustyfiles](https://github.com/gelenmedya/rustyfiles), the fast file manager for Windows
 and macOS written in Rust. The app itself is unchanged: it still calls itself rustyfiles, installs and updates the same
-way, and every upstream change lands here too.
+way (except that it never updates itself), and every upstream change lands here too.
 
 ## What is different
 
@@ -11,7 +11,13 @@ way, and every upstream change lands here too.
 | Home can list the drives as rows, like This PC's Details view | Settings › Appearance › Home sections | [upstream PR #2661](https://github.com/gelenmedya/rustyfiles/pull/2661) |
 | Selected tab, address bar and command bar can take the accent colour | Settings › Appearance › Theme | [upstream PR #2665](https://github.com/gelenmedya/rustyfiles/pull/2665) |
 | The menu's icon buttons can be ordinary rows instead | Settings › Menu | [upstream PR #2668](https://github.com/gelenmedya/rustyfiles/pull/2668) |
+| Thirteen new themes, seven of them charcoal greys | Settings › Add-ons › Themes | [upstream PR #2679](https://github.com/gelenmedya/rustyfiles/pull/2679) |
+| The tFiles logo (app icon) and the tFiles name on the About page | `crates/rf-app/assets/rustyfiles*.svg`, `.ico`, `.png` | tFiles only |
 | About page links point at this repository | Settings › About | tFiles only |
+| The interface says "tFiles" where it names the app (settings, window title, tray); paths, file names and commands keep `rustyfiles` | `i18n.rs` (`tfiles_name`) | tFiles only |
+| About links to the original project ("Built on rustyfiles") | Settings › About | tFiles only |
+| A tFiles build never updates itself into plain rustyfiles | `installer.rs` (`TFILES_NO_SELF_UPDATE`) | tFiles only |
+| The repository page shows `.github/README.md`; upstream's `README.md` is left as it is | `.github/README.md` | tFiles only |
 
 Features go to upstream as pull requests first; this table lists them until they are merged there.
 
@@ -32,8 +38,9 @@ Locally, from the repository folder:
 ./scripts/tfiles-sync.ps1 -Push    # the same, and pushes both branches to GitHub
 ```
 
-The tFiles changes touch few lines (this file, the top of the README, two links in `settings_view.rs`), so the merge
-almost never conflicts. If it does, the script stops and leaves the merge for you to finish.
+The tFiles changes touch few lines (new files, the logo files, a few lines in `installer.rs`, `settings_view.rs`,
+`i18n_en.rs`, `brand.rs` and `tools/make_wordmark.py`), so the merge rarely conflicts. A conflict in the logo files: keep
+ours (`git checkout --ours <file>`). If it does, the script stops and leaves the merge for you to finish.
 
 ## Building
 

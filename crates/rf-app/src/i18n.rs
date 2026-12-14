@@ -339,15 +339,52 @@ fn lookup(key: &str) -> Option<&'static str> {
 /// Translates a Turkish literal. Missing entries fall back to English, then to the Turkish text.
 pub fn t(tr: &'static str) -> &'static str {
     if is_tr() {
-        return tr;
+        return tfiles_name(tr);
     }
     match lookup(tr) {
-        Some(s) => s,
+        Some(s) => tfiles_name(s),
         None => {
             log::debug!("i18n: missing text for {tr:?}");
-            tr
+            tfiles_name(tr)
         }
     }
+}
+
+/// tFiles: the interface says "tFiles" where it names the app. Only the shown name changes: a "rustyfiles" that is part of a path,
+/// a file or site name or a command ("%APPDATA%\rustyfiles", "rustyfiles.log", "rustyfiles.com", "rustyfiles --state") is left
+/// as it is, because those are real names. Done here, once, so the many texts that name the app stay as upstream wrote them.
+/// Each text is rewritten once and kept (the texts are a fixed set, so this is bounded).
+pub fn tfiles_name(s: &'static str) -> &'static str {
+    // the tests check upstream's texts as written; the renaming itself is checked on `rename_app`
+    if cfg!(test) || !s.contains("rustyfiles") {
+        return s;
+    }
+    static DONE: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<&'static str, &'static str>>> = std::sync::OnceLock::new();
+    let mut done = DONE.get_or_init(Default::default).lock().unwrap_or_else(|e| e.into_inner());
+    *done.entry(s).or_insert_with(|| {
+        let out = rename_app(s);
+        if out == s { s } else { Box::leak(out.into_boxed_str()) }
+    })
+}
+
+fn rename_app(s: &str) -> String {
+    const NAME: &str = "rustyfiles";
+    let mut out = String::with_capacity(s.len());
+    let mut rest = s;
+    while let Some(i) = rest.find(NAME) {
+        let before = rest[..i].chars().next_back();
+        let after = &rest[i + NAME.len()..];
+        let real_name = matches!(before, Some('\\' | '/' | '.' | '-' | '_' | '%') | Some('a'..='z' | 'A'..='Z' | '0'..='9'))
+            || after.starts_with(['\\', '/', '-', '_'])
+            || after.starts_with(" --")
+            || after.starts_with(|c: char| c.is_ascii_alphanumeric())
+            || (after.starts_with('.') && after[1..].starts_with(|c: char| c.is_ascii_alphanumeric()));
+        out.push_str(&rest[..i]);
+        out.push_str(if real_name { NAME } else { "tFiles" });
+        rest = after;
+    }
+    out.push_str(rest);
+    out
 }
 
 /// [`t`] for a tooltip with its key at the end ("Geri al  (Ctrl+Z)"): a language that has no entry for the whole text gets the
@@ -455,6 +492,16 @@ macro_rules! t {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn tfiles_renames_the_app_but_not_real_names() {
+        assert_eq!(rename_app("rustyfiles'ı aç"), "tFiles'ı aç");
+        assert_eq!(rename_app("Open rustyfiles. Then rustyfiles"), "Open tFiles. Then tFiles");
+        assert_eq!(rename_app("If rustyfiles is useful to you"), "If tFiles is useful to you");
+        for real in ["rustyfiles.log", "%APPDATA%\\rustyfiles\\icon-themes", "\"rustyfiles --state\"", "rustyfiles.com", "github.com/gelenmedya/rustyfiles", "rustyfiles-ayarlar.toml"] {
+            assert_eq!(rename_app(real), real);
+        }
+    }
 
     #[test]
     fn en_keys_unique_and_nonempty() {

@@ -1,5 +1,5 @@
-"""Writes crates/rf-app/assets/rustyfiles-wordmark.svg: the logo (assets/rustyfiles.svg) beside the name, "rusty" in ink and
-"files" in ember, with the letters drawn as outlines from Bricolage Grotesque 96pt SemiBold (assets/fonts), so the file is the
+"""Writes crates/rf-app/assets/rustyfiles-wordmark.svg: the logo (assets/rustyfiles.svg) beside the name, "t" in lime and
+"Files" in ink (tFiles), with the letters drawn as outlines from Bricolage Grotesque 96pt SemiBold (assets/fonts), so the file is the
 whole picture on its own: no font needed to show it. The speed test card and the About page draw it; the site and posts can
 use it as it is.
 
@@ -18,7 +18,7 @@ from fontTools.ttLib import TTFont
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / "crates" / "rf-app" / "assets"
 FONT = ASSETS / "fonts" / "BricolageGrotesque96pt-SemiBold.otf"
-INK, EMBER = "#f2f0ec", "#ff6a1a"
+INK, LIME = "#f2f0ec", "#8CCB4E"
 
 LOGO_SIZE = 1000.0  # the logo is drawn in a square this big
 TEXT_SIZE = 640.0  # the name's font size, in the same units
@@ -46,10 +46,10 @@ def main():
     cap = tt["OS/2"].sCapHeight * scale
     xh = tt["OS/2"].sxHeight * scale
     # the name sits so that its x-height is centred on the folder's body (the lower part of the logo square)
-    baseline = LOGO_SIZE * 0.80
+    baseline = LOGO_SIZE * 0.77
     x = LOGO_SIZE + GAP
     parts = []
-    for word, colour in (("rusty", INK), ("files", EMBER)):
+    for word, colour in (("t", LIME), ("Files", INK)):
         pen = SVGPathPen(glyphs)
         for gid, adv, xo, yo in shape(data, word):
             # font units have y up; the SVG has y down
@@ -63,7 +63,7 @@ def main():
     m = re.search(r'<svg[^>]*viewBox="([^"]+)"[^>]*>(.*)</svg>', logo, re.S)
     view, body = m.group(1), m.group(2).strip()
     out = (
-        "<!-- rustyfiles wordmark: the logo and the name, letters as outlines (Bricolage Grotesque, SIL OFL 1.1, see fonts/OFL.txt). "
+        "<!-- tFiles wordmark: the logo and the name, letters as outlines (Bricolage Grotesque, SIL OFL 1.1, see fonts/OFL.txt). "
         "Made by tools/make_wordmark.py. -->\n"
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width:.1f} {LOGO_SIZE:.0f}">\n'
         f'<svg x="0" y="0" width="{LOGO_SIZE:.0f}" height="{LOGO_SIZE:.0f}" viewBox="{view}">\n{body}\n</svg>\n'
