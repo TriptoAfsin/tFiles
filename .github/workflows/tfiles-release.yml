@@ -75,19 +75,29 @@ jobs:
         # which is what this fork is for. The title, the icon and the splash are tFiles'.
         run: vpk pack -u rustyfiles -v ${{ steps.v.outputs.version }} -p publish -e rustyfiles.exe --packTitle tFiles --packAuthors TriptoAfsin -i crates/rf-app/assets/rustyfiles.ico -s crates/rf-app/assets/splash.gif --splashProgressColor "#8CCB4E" --signParallel 1 --signTemplate "powershell -NoProfile -ExecutionPolicy Bypass -File ${{ github.workspace }}/scripts/vpk-sign.ps1 ${{ github.workspace }}/launcher/rustyfiles-launcher.exe {{file}}"
       - name: Check that our launcher was packed
+        # (the root program of the portable zip is named after the pack title, tFiles.exe, where upstream's is rustyfiles.exe: it is
+        # found by what it is, our launcher, not by its name)
         shell: pwsh
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
-          $z = [IO.Compression.ZipFile]::OpenRead((Resolve-Path 'Releases/rustyfiles-win-Portable.zip'))
-          $e = $z.Entries | Where-Object FullName -eq 'rustyfiles.exe'
-          $tmp = New-TemporaryFile
-          [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $tmp.FullName, $true)
+          $want = (Get-FileHash launcher/rustyfiles-launcher.exe).Hash
+          $z = [IO.Compression.ZipFile]::OpenRead((Resolve-Path (Get-ChildItem Releases/*-Portable.zip | Select-Object -First 1).FullName))
+          $root = @($z.Entries | Where-Object { $_.FullName -notmatch '[\\/]' -and $_.FullName -like '*.exe' })
+          Write-Host "root programs: $($root.FullName -join ', ')"
+          $found = $false
+          foreach ($e in $root) {
+            $tmp = New-TemporaryFile
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($e, $tmp.FullName, $true)
+            if ((Get-FileHash $tmp.FullName).Hash -eq $want) { $found = $true; Write-Host "$($e.FullName) is our launcher" }
+          }
           $z.Dispose()
-          if ((Get-FileHash $tmp.FullName).Hash -ne (Get-FileHash launcher/rustyfiles-launcher.exe).Hash) { throw "the root rustyfiles.exe is not our launcher" }
+          if (-not $found) { throw "no root program of the portable zip is our launcher (Velopack's stub would ship)" }
       - name: Name the installer tFiles
         # (a copy: Velopack's own files keep their names, the feed lists them)
         shell: pwsh
-        run: Copy-Item Releases/rustyfiles-win-Setup.exe Releases/tFiles-Setup.exe
+        run: |
+          Get-ChildItem Releases | Format-Table Name, Length
+          Copy-Item (Get-ChildItem Releases/*-Setup.exe | Select-Object -First 1).FullName Releases/tFiles-Setup.exe
       - name: Publish
         run: vpk upload github --repoUrl https://github.com/${{ github.repository }} --token ${{ github.token }} --publish --releaseName "tFiles ${{ steps.v.outputs.version }}" --tag v${{ steps.v.outputs.version }} --targetCommitish ${{ github.sha }}
       - name: Attach the tFiles-named installer and the notes
