@@ -70,7 +70,9 @@ fn icon(l: L) -> MenuIcon {
 const DEFERRED_KEYS: [&str; rf_win::ctxmenu::MAX_DEFERRED] = ["shell-later-0", "shell-later-1", "shell-later-2", "shell-later-3"];
 
 /// How long the pointer rests on an item before its menu is prepared (Settings › "Prepare the menu ahead").
-const PREPARE_AFTER: std::time::Duration = std::time::Duration::from_millis(350);
+/// (tFiles: 150 ms, was 350: a pointer goes onto an item and right-clicks it in well under 350 ms, so the menu was rarely ready;
+/// a warm build takes 40–200 ms on a PC with NanaZip, Notepad++ and VS Code's handlers, measured 2026-12-15)
+const PREPARE_AFTER: std::time::Duration = std::time::Duration::from_millis(150);
 /// How long a prepared menu is used for a right click; older, it is built again.
 const PREPARED_FOR: std::time::Duration = std::time::Duration::from_secs(30);
 
@@ -91,6 +93,32 @@ pub(crate) struct PreparedMenu {
     key: Vec<PathBuf>,
     at: std::time::Instant,
     job: MenuJob,
+}
+
+/// (tFiles) Loads the shell extensions' handlers a few seconds after start, so that the first right click is as fast as the next
+/// ones: the first menu of a process waited 300–500 ms for Windows to load every handler's DLL (NanaZip, Notepad++, VS Code,
+/// Defender...), the later ones 40–200 ms (measured 2026-12-15). Menus for a text file, a folder and an exe (our own) cover the
+/// handlers registered for every file, for folders and for programs; `extpin::pin_loaded` then keeps them loaded. Nothing is shown
+/// and nothing is run: the menus are built and dropped.
+pub(crate) fn warm_shell_menu() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        std::thread::spawn(|| {
+            // (after the first window: start-up has the disk and the CPU first)
+            std::thread::sleep(std::time::Duration::from_secs(3));
+            let dir = std::env::temp_dir().join("tfiles-menu-warm-up");
+            let file = dir.join("warm-up.txt");
+            if std::fs::create_dir_all(&dir).is_err() || std::fs::write(&file, b"").is_err() {
+                return;
+            }
+            let mut targets = vec![file, dir];
+            targets.extend(std::env::current_exe().ok());
+            for t in targets {
+                // (the answers are not waited for: the job runs on the menu's own thread and its sends find nobody)
+                drop(start_menu_job(ShellTarget::Items(vec![t.clone()]), Vec::new(), false, vec![t], false));
+            }
+        });
+    });
 }
 
 /// Builds a menu's shell parts on the shell's worker: the classic menu (its self-filling submenus left for a second step that

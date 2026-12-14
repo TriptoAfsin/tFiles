@@ -1275,6 +1275,10 @@ pub fn main() {
             s
         });
         start_mark("settings loaded");
+        // (tFiles) the shell extensions' handlers loaded before the first right click, see ctx_menu::warm_shell_menu
+        if !dock {
+            ctx_menu::warm_shell_menu();
+        }
         // (an update may have written the shortcuts again: the chosen icon goes back on them)
         if !dock {
             app_icon::reapply(cx.global::<settings::Settings>().app_icon.clone());
