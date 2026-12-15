@@ -1099,12 +1099,6 @@ pub struct Settings {
     pub first_start_ms: i64,
     pub starts: u32,
     pub star_asked: bool,
-    /// The "buy me a coffee" strip, now and then: not before this time (Unix ms; 0 = by the
-    /// first-start rule), never again once turned off, and how many times it was answered (its
-    /// message changes each time).
-    pub donate_next_ms: i64,
-    pub donate_never: bool,
-    pub donate_seen: u32,
     /// Quick setup on Home (`suggest`): closed with its ✕ (it is opened again from Settings › Genel), and the items that cannot
     /// be read back and were clicked (the archives' default app is Windows' own choice).
     pub quick_setup_closed: bool,
@@ -2045,9 +2039,6 @@ impl Default for Settings {
             first_start_ms: 0,
             starts: 0,
             star_asked: false,
-            donate_next_ms: 0,
-            donate_never: false,
-            donate_seen: 0,
             quick_setup_closed: false,
             quick_setup_clicked: Vec::new(),
             tips_off: false,

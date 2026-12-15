@@ -17,12 +17,9 @@ mod aliases;
 mod app_icon;
 mod background;
 mod cut_marks;
-pub mod bench;
 mod fast_start;
-mod bench_view;
 mod brand;
 mod settings_transfer;
-mod donate;
 mod ferry;
 mod addons;
 mod addons_page;
@@ -1352,7 +1349,6 @@ pub fn main() {
             }
             None => {
                 installer::count_start(cx);
-                donate::refresh();
                 start_mark("opening the window");
                 let start = if explicit_this_pc {
                     start

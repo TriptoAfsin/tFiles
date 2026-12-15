@@ -75,7 +75,6 @@ pub enum Sub {
     Admin,
     Developer,
     Diagnostics,
-    Speed,
     About,
 }
 
@@ -124,7 +123,7 @@ const fn s(sub: Sub, cat: Cat, icon: L, name: &'static str, blurb: &'static str,
 }
 
 /// Every sub-page, in the order of its category's cards.
-pub static SUBS: [SubInfo; 47] = [
+pub static SUBS: [SubInfo; 46] = [
     s(Sub::GeneralLanguage, Cat::General, L::Languages, "Dil ve bölge", "Arayüzün dili, tarih ve boyut biçimi", true),
     s(Sub::GeneralStartup, Cat::General, L::Power, "Başlangıç", "Açılışta ne açılır, Windows ile başlatma, arka planda çalışma", true),
     s(Sub::GeneralOps, Cat::General, L::ListChecks, "İşlemler ve bildirimler", "Kopyalama ilerlemesi, bitince bildirim ve ses", true),
@@ -172,7 +171,6 @@ pub static SUBS: [SubInfo; 47] = [
     s(Sub::Admin, Cat::Advanced, L::ShieldCheck, "Yönetici izinleri", "Yönetici izni gereken özellikler", true),
     s(Sub::Developer, Cat::Advanced, L::Code, "Geliştirici", "Düzenleyici, Git durumu", true),
     s(Sub::Diagnostics, Cat::Advanced, L::FileText, "Tanılama", "Günlük dosyası, önbellek, betikler", true),
-    s(Sub::Speed, Cat::Advanced, L::Gauge, "Hız testi", "rustyfiles'ın hızını bu bilgisayarda ölçme", true),
     s(Sub::About, Cat::About, L::Info, "Hakkında", "Sürüm, güncellemeler, lisanslar", true),
 ];
 
@@ -229,7 +227,6 @@ pub fn from_old(page: Page) -> Place {
         Page::Search => Sub::HyperSearch,
         Page::Addons => Sub::Addons,
         Page::Advanced => Sub::Performance,
-        Page::Speed => Sub::Speed,
         Page::Organizer => Sub::Organizer,
         Page::About => Sub::About,
     })
@@ -245,7 +242,6 @@ pub fn place_from_arg(name: &str) -> Place {
         }
     }
     match name.as_str() {
-        "speed" => Place::sub(Sub::Speed),
         "general" => Place::cat(Cat::General),
         "appearance" => Place::cat(Cat::Appearance),
         "dock" => Place::sub(Sub::DockGeneral),
@@ -327,7 +323,6 @@ pub fn arg_of(sub: Sub) -> &'static str {
         Sub::Admin => "admin",
         Sub::Developer => "developer",
         Sub::Diagnostics => "diagnostics",
-        Sub::Speed => "speed",
         Sub::About => "about",
     }
 }
@@ -364,7 +359,6 @@ mod tests {
     fn old_settings_arguments_still_open_the_same_place() {
         // the names `--settings=` took before the categories, and the page each opened then
         for (arg, page) in [
-            ("speed", Page::Speed),
             ("dock", Page::Dock),
             ("filetypes", Page::FileTypes),
             ("hypersearch", Page::Search),

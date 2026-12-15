@@ -39,12 +39,11 @@ pub enum Page {
     Search,
     Addons,
     Advanced,
-    Speed,
     Organizer,
     About,
 }
 
-const PAGES: [(Page, L, &str); 17] = [
+const PAGES: [(Page, L, &str); 16] = [
     (Page::General, L::Settings, "Genel"),
     (Page::Appearance, L::Palette, "Görünüm"),
     (Page::Dock, L::PanelBottom, "Dock"),
@@ -59,7 +58,6 @@ const PAGES: [(Page, L, &str); 17] = [
     (Page::Ferry, L::Send, "Ferry"),
     (Page::Addons, L::Package, "Eklenti mağazası"),
     (Page::Advanced, L::Wrench, "Gelişmiş"),
-    (Page::Speed, L::Gauge, "Hız testi"),
     (Page::Organizer, L::WandSparkles, "Dosya düzenleyici"),
     (Page::About, L::Info, "Hakkında"),
 ];
@@ -535,7 +533,6 @@ fn build_page(page: Page, p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyEle
             v.extend(dev(p, s, cx));
             v
         }
-        Page::Speed => crate::bench_view::page(p, cx),
         Page::Organizer => crate::organizer::page::page(p, cx),
         Page::About => about(p, cx),
     }
@@ -547,7 +544,6 @@ pub const OPEN_PAGE_PREFIX: &str = "rustyfiles-settings-page:";
 /// The page `--settings=<name>` asks for (an unknown name: DirectLook's, what the argument was first made for).
 pub fn page_from_arg(name: &str) -> Page {
     match name {
-        "speed" => Page::Speed,
         "general" => Page::General,
         "appearance" => Page::Appearance,
         "dock" => Page::Dock,
@@ -6820,7 +6816,7 @@ fn name_index_status() -> String {
                 rf_win::indexer::State::Building => format!("{r} {}", t!("hazırlanıyor…")),
                 rf_win::indexer::State::Failed => format!("{r} {}", t!("dizinlenemedi")),
                 rf_win::indexer::State::Ready => {
-                    t!("{root} {n} öğe, {mb} MB").replace("{root}", &r).replace("{n}", &crate::bench_view::count(live as u64)).replace("{mb}", &(mem >> 20).to_string())
+                    t!("{root} {n} öğe, {mb} MB").replace("{root}", &r).replace("{n}", &crate::disk_usage::count(live as u64)).replace("{mb}", &(mem >> 20).to_string())
                 }
             }
         })
