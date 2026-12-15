@@ -1030,7 +1030,7 @@ checksum = "553a225397137420dc7aac65d854e91063d61a311e642b5ab1ab65e4219418cb"
 dependencies = [
  "atoi_simd",
  "byteorder",
- "cfb 0.17.0",
+ "cfb",
  "codepage",
  "encoding_rs",
  "fast-float2",
@@ -1110,17 +1110,6 @@ dependencies = [
  "jobserver",
  "libc",
  "shlex",
-]
-
-[[package]]
-name = "cfb"
-version = "0.14.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a347dcabdae9c31b0825fd6a8bed285ec9c2acb89c47827126d52fa4f59cece3"
-dependencies = [
- "fnv",
- "uuid",
- "web-time",
 ]
 
 [[package]]
@@ -7580,7 +7569,6 @@ version = "1.2.2"
 dependencies = [
  "anyhow",
  "blake3",
- "cfb 0.14.0",
  "chrono",
  "crc32fast",
  "crossbeam-channel",
