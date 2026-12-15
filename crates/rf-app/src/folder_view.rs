@@ -1412,6 +1412,9 @@ pub struct FolderView {
     name_hit: bool,
     /// The press was on an item's icon (set by the icon before the row hears the press).
     icon_hit: bool,
+    /// tFiles: a right press in a tile was on its picture or its name (they set it before the tile's own handler reads it). A press
+    /// elsewhere in the tile's box is on empty space, as in File Explorer, and gets the folder's menu (owner's report, 2026-12-15).
+    tile_hit: bool,
     /// The press was on the text of one of the row's other cells (its date, type, size…; set by `held_text`).
     text_hit: bool,
     /// Explorer's "click the name of the selected item again": (entry, serial) armed until the
@@ -1835,6 +1838,7 @@ impl FolderView {
             zoom_acc: 0.0,
             name_hit: false,
             icon_hit: false,
+            tile_hit: false,
             text_hit: false,
             slow_click: None,
             slow_click_serial: 0,
@@ -5810,6 +5814,7 @@ impl FolderView {
                 .text_center()
                 .when(dim, |d| d.opacity(0.6))
                 .on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.name_hit = true))
+                .on_mouse_down(MouseButton::Right, cx.listener(|this, _: &MouseDownEvent, _, _| this.tile_hit = true))
                 .children(rtl_grid_lines(&self.row_label(e, ext_display, renamed.as_ref()), tile_w - px(12.), window).into_iter().map(|line| {
                     div().w_full().whitespace_nowrap().overflow_hidden().text_ellipsis().child(crate::rtl::display_text(&line))
                 }))
@@ -5825,6 +5830,7 @@ impl FolderView {
                 .text_ellipsis()
                 .when(dim, |d| d.opacity(0.6))
                 .on_mouse_down(MouseButton::Left, cx.listener(|this, _: &MouseDownEvent, _, _| this.name_hit = true))
+                .on_mouse_down(MouseButton::Right, cx.listener(|this, _: &MouseDownEvent, _, _| this.tile_hit = true))
                 .child(crate::rtl::display_text(&self.row_label(e, ext_display, renamed.as_ref())))
                 .into_any_element(),
         };
@@ -5908,14 +5914,14 @@ impl FolderView {
             match style {
             // (compact: the 4 px around the picture, the gap under it and half the cell's padding go, see COMPACT_TILE_SAVE)
             GridStyle::Tiles if crate::settings::compact_items() => {
-                v_flex().px_1().py(px(2.)).items_center().child(div().size(visual_px).relative().flex().items_center().justify_center().child(visual).when_some(tag_dot, |d, c| d.child(crate::tags::corner_dot(c, p.card_bg)))).child(beside_name(label, mark)).children(size_line)
+                v_flex().px_1().py(px(2.)).items_center().child(div().size(visual_px).on_mouse_down(MouseButton::Right, cx.listener(|this, _: &MouseDownEvent, _, _| this.tile_hit = true)).relative().flex().items_center().justify_center().child(visual).when_some(tag_dot, |d, c| d.child(crate::tags::corner_dot(c, p.card_bg)))).child(beside_name(label, mark)).children(size_line)
             }
             // (Photos has no tile of this kind: its pictures are `photo_cell`s, what is not a picture is drawn as Tiles)
             GridStyle::Tiles | GridStyle::Photos => v_flex()
                 .p_1()
                 .gap_1()
                 .items_center()
-                .child(div().size(visual_px + px(4.)).relative().flex().items_center().justify_center().child(visual).when_some(tag_dot, |d, c| d.child(crate::tags::corner_dot(c, p.card_bg))))
+                .child(div().size(visual_px + px(4.)).on_mouse_down(MouseButton::Right, cx.listener(|this, _: &MouseDownEvent, _, _| this.tile_hit = true)).relative().flex().items_center().justify_center().child(visual).when_some(tag_dot, |d, c| d.child(crate::tags::corner_dot(c, p.card_bg))))
                 .child(beside_name(label, mark))
                 .children(size_line),
             GridStyle::Cards => h_flex()
@@ -6079,10 +6085,17 @@ impl FolderView {
                 cx.listener(move |this, ev: &MouseDownEvent, window, cx| this.on_row_mouse_down(vi, ev, window, cx)),
             )
             .on_mouse_up(MouseButton::Left, cx.listener(move |this, ev: &MouseUpEvent, _, cx| this.on_row_mouse_up(vi, ev, cx)))
-            .on_mouse_down(
-                MouseButton::Right,
-                cx.listener(move |this, ev: &MouseDownEvent, window, cx| this.on_row_right_down(vi, Some(ev.position), window, cx)),
-            )
+            .on_mouse_down(MouseButton::Right, {
+                // a plain tile (not a card, not a Photos picture, which fill their boxes): only its picture and name are the item
+                let strict = !mark_in_corner && matches!(g.style, GridStyle::Tiles | GridStyle::Photos);
+                cx.listener(move |this, ev: &MouseDownEvent, window, cx| {
+                    if strict && !std::mem::take(&mut this.tile_hit) {
+                        // (not stopped: the press goes on to the list's own handler, the empty-space menu)
+                        return;
+                    }
+                    this.on_row_right_down(vi, Some(ev.position), window, cx)
+                })
+            })
             .on_mouse_down(MouseButton::Middle, cx.listener(move |this, ev: &MouseDownEvent, _, cx| this.middle_open(vi, ev.modifiers.shift, ev.position, cx)))
             .when_some(self.path_of(ei), |d, path| file_drop_target(d, path, e.is_dir(), &p, Some(cx.entity().downgrade())))
             // Settings → "Select files and folders on hover"; in a sliced row the tile's fill follows the whole tile.
@@ -7877,6 +7890,7 @@ impl FolderView {
     }
 
     fn on_background_right_down(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.tile_hit = false;
         cx.stop_propagation();
         crate::hover_tip::press(cx);
         self.hover_pick = None;
@@ -7891,6 +7905,8 @@ impl FolderView {
     /// `at`: where the press was, when the list follows the button (a drag, or the menu on the release); `None` opens the menu now.
     fn on_row_right_down(&mut self, vi: usize, at: Option<Point<Pixels>>, window: &mut Window, cx: &mut Context<Self>) {
         cx.stop_propagation();
+        // (a name or picture of another layout may have set it: never left over for the next press)
+        self.tile_hit = false;
         crate::hover_tip::press(cx);
         self.hover_pick = None;
         // The row being renamed: a right click is the name box's own (its Cut, Copy, Paste menu). The row took it, gave the list

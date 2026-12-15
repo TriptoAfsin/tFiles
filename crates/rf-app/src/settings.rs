@@ -1330,6 +1330,8 @@ pub struct Settings {
     pub seasonal_strip_seen: String,
     /// The decorations were turned off once in every file (`migrate`, 2026-12-14).
     pub seasonal_reset_done: bool,
+    /// tFiles: "Windows' icons while pictures load" was turned to Folders once in every file (`migrate`, 2026-12-15).
+    pub tfiles_folder_icons_done: bool,
     pub show_toolbar: bool,
     pub show_statusbar: bool,
     /// Show the combined duration of selected video/audio files in the status bar. Off by default.
@@ -2146,6 +2148,7 @@ impl Default for Settings {
             seasonal_notice: String::new(),
             seasonal_strip_seen: String::new(),
             seasonal_reset_done: false,
+            tfiles_folder_icons_done: false,
             show_toolbar: true,
             show_statusbar: true,
             statusbar_media_duration: false,
@@ -2842,6 +2845,14 @@ impl Settings {
         self.parts_unnamed_in_old_file.clear();
         // The New Year's decorations are off for everyone (2026-12-14): whoever had turned them on, from the strip that offered them or
         // from Settings, finds them off once; turned on again in Settings, they stay on.
+        // tFiles: folders show Windows' folder, never our drawn outline, also in a file that saved the old "off" (the owner's pick,
+        // 2026-12-15). Once: set back afterwards, it stays as set.
+        if !self.tfiles_folder_icons_done {
+            if self.windows_placeholder_icons == PlaceholderIconsPref::Off {
+                self.windows_placeholder_icons = PlaceholderIconsPref::Folders;
+            }
+            self.tfiles_folder_icons_done = true;
+        }
         if !self.seasonal_reset_done {
             self.seasonal_decor = false;
             self.seasonal_reset_done = true;
@@ -3266,6 +3277,21 @@ mod tests {
         assert_eq!(renderer_mode(P::Gpu, true), M::Gpu);
         assert_eq!(renderer_mode(P::Gpu, false), M::Gpu);
         assert_eq!(renderer_mode(P::Cpu, false), M::Cpu);
+    }
+
+    #[test]
+    fn folders_get_windows_icons_once() {
+        use super::PlaceholderIconsPref as P;
+        let mut s = super::Settings::parse_lenient("windows_placeholder_icons = false\n").unwrap();
+        s.migrate();
+        assert_eq!(s.windows_placeholder_icons, P::Folders);
+        // "All" is kept, and off chosen again afterwards stays off
+        let mut s = super::Settings::parse_lenient("windows_placeholder_icons = \"all\"\n").unwrap();
+        s.migrate();
+        assert_eq!(s.windows_placeholder_icons, P::All);
+        let mut s = super::Settings::parse_lenient("windows_placeholder_icons = \"off\"\ntfiles_folder_icons_done = true\n").unwrap();
+        s.migrate();
+        assert_eq!(s.windows_placeholder_icons, P::Off);
     }
 
     #[test]
