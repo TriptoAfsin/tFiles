@@ -92,20 +92,25 @@ jobs:
           }
           $z.Dispose()
           if (-not $found) { throw "no root program of the portable zip is our launcher (Velopack's stub would ship)" }
-      - name: Name the installer tFiles
-        # (a copy: Velopack's own files keep their names, the feed lists them)
+      - name: List what was packed
         shell: pwsh
-        run: |
-          Get-ChildItem Releases | Format-Table Name, Length
-          Copy-Item (Get-ChildItem Releases/*-Setup.exe | Select-Object -First 1).FullName Releases/tFiles-Setup.exe
+        run: Get-ChildItem Releases | Format-Table Name, Length
       - name: Publish
         run: vpk upload github --repoUrl https://github.com/${{ github.repository }} --token ${{ github.token }} --publish --releaseName "tFiles ${{ steps.v.outputs.version }}" --tag v${{ steps.v.outputs.version }} --targetCommitish ${{ github.sha }}
-      - name: Attach the tFiles-named installer and the notes
+      - name: Give the downloads the tFiles name, and add the notes
+        # Setup.exe and the portable zip are renamed on the release after the upload: the updater never asks for them by name. The
+        # update packages, RELEASES and releases.win.json keep the package id "rustyfiles" in their names, since installed copies
+        # look for exactly those (renaming them would stop their updates).
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = 'v${{ steps.v.outputs.version }}'
-          gh release upload $tag Releases/tFiles-Setup.exe --repo ${{ github.repository }} --clobber
+          $assets = gh api repos/${{ github.repository }}/releases/tags/$tag --jq '.assets[] | [.id, .name] | @tsv'
+          foreach ($line in $assets) {
+            $id, $name = $line -split "`t"
+            $new = if ($name -like '*-Setup.exe') { 'tFiles-Setup.exe' } elseif ($name -like '*-Portable.zip') { 'tFiles-Portable.zip' } else { $null }
+            if ($new -and $name -ne $new) { gh api -X PATCH repos/${{ github.repository }}/releases/assets/$id -f name=$new --silent; "renamed $name -> $new" }
+          }
           $notes = "Built from ${{ github.sha }} on tfiles.`n`n" + (git log -1 --format=%B ${{ github.sha }})
           gh release edit $tag --repo ${{ github.repository }} --notes $notes
