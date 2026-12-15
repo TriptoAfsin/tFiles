@@ -21,18 +21,6 @@ pub enum ThemePref {
     Black,
 }
 
-impl ThemePref {
-    /// The value as settings.toml stores it, which is also what an add-on is given in `--theme`.
-    pub fn code(self) -> &'static str {
-        match self {
-            ThemePref::System => "system",
-            ThemePref::Light => "light",
-            ThemePref::Dark => "dark",
-            ThemePref::Black => "black",
-        }
-    }
-}
-
 /// Generic file icons: the shell's current pictures or a freedesktop pack in `icon-themes/`.
 /// Old settings have no key and stay on `Windows`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -1364,11 +1352,6 @@ pub struct Settings {
     /// Videos apart from the pins, as Explorer listed them under "This PC" before Windows 11 put them with the pins. Each is where
     /// Windows has it now (a folder moved to another drive or into a sync folder too). Off by default; the pins stay as they are.
     pub sidebar_user_folders: bool,
-    /// HyperDownload's row stands with the pinned folders, at the top of the sidebar, instead of above the Recycle Bin.
-    pub hd_pinned_top: bool,
-    /// HyperDownload's page opens in its own window, not in a tab (off; Discord, 2026-12-09: "opens hyperdownload in a separate window,
-    /// which could then be enabled or disabled as needed").
-    pub hd_own_window: bool,
     /// Legacy switch migrated into `sidebar_recycle_place = "list"` on load; kept so older files still read cleanly.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub sidebar_bin_in_list: bool,
@@ -1379,9 +1362,6 @@ pub struct Settings {
     /// Position among pinned folders when `sidebar_recycle_place == Pinned`; absent means the bottom, including after HyperDownload.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub recycle_pin_position: Option<usize>,
-    /// A newer version of an installed add-on is installed by itself, once HyperDownload is not downloading anything (the user,
-    /// 2026-12-08). Off: the status bar says it is there and one click installs it.
-    pub addons_auto_update: bool,
     /// Each drive in the sidebar says how much of it is used, in numbers ("238 GB / 500 GB"), under its bar. Issue 167.
     pub sidebar_drive_space: bool,
     /// Each drive in the sidebar has its capacity bar under its name (on; discussion 830 asked for a switch to hide them).
@@ -1509,8 +1489,6 @@ pub struct Settings {
     pub ferry_name: String,
     /// Where received files go; empty: the Downloads folder.
     pub ferry_inbox: String,
-    /// Where HyperDownload puts what the browsers hand it; empty: the Downloads folder (HyperDownload issues 1 and 3).
-    pub hd_downloads: String,
     /// Files from a trusted device are taken without asking, into the folder above (on).
     pub ferry_auto_accept_trusted: bool,
 }
@@ -1810,12 +1788,9 @@ impl Default for Settings {
             thumb_disk_mb: None,
             show_libraries: false,
             sidebar_user_folders: false,
-            hd_pinned_top: false,
-            hd_own_window: false,
             sidebar_bin_in_list: false,
             sidebar_recycle_place: SidebarRecyclePlace::Bottom,
             recycle_pin_position: None,
-            addons_auto_update: false,
             sidebar_drive_space: false,
             sidebar_drive_bars: true,
             sidebar_drive_free: false,
@@ -1863,7 +1838,6 @@ impl Default for Settings {
             ferry_visibility: FerryVisibility::Trusted,
             ferry_name: String::new(),
             ferry_inbox: String::new(),
-            hd_downloads: String::new(),
             ferry_auto_accept_trusted: true,
         }
     }

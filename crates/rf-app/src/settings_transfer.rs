@@ -15,7 +15,7 @@ pub const DIALOGS_KEY: &str = "open_save_dialogs";
 pub const PROGRAM_KEYS: &[&str] = &["git_path", "ide_path", "terminal_path", "text_editor_path", "quicklook_path", "open_rules", "toolbar_commands", "app_icon", "theme_folder"];
 
 /// What this PC keeps to itself: the history of searches and of the folders open, the sessions, the folders apps' dialogs start in,
-/// the weather city, and Ferry's name and inbox. Left out of an export (a private security report: an exported file shared with others
+/// and Ferry's name and inbox. Left out of an export (a private security report: an exported file shared with others
 /// carried them), and kept as they are at an import.
 pub const PRIVATE_KEYS: &[&str] = &[
     "search_history",
@@ -25,9 +25,6 @@ pub const PRIVATE_KEYS: &[&str] = &[
     "session_active",
     "saved_sessions",
     "dialog_folders",
-    "dock_weather_city",
-    // (a calendar feed's address often carries the account's private token: it must not travel in a file meant to be shared)
-    "dock_calendar_url",
     "ferry_name",
     "ferry_inbox",
     "recent_cleared_ms",
@@ -192,16 +189,6 @@ mod tests {
             let kept = [format!("s.{k} = old.{k}.clone();"), format!("s.{k} = old.{k};")];
             assert!(kept.iter().any(|l| src.contains(l.as_str())), "{k} is not kept from this PC on import");
         }
-    }
-
-    #[test]
-    fn the_calendar_feed_address_neither_leaves_nor_arrives() {
-        let mut s = toml::Table::new();
-        s.insert("dock_calendar_url".into(), "https://calendar.example/private-token/basic.ics".into());
-        let text = export_text(&s, false, r"C:\Users\Me").unwrap();
-        assert!(!text.contains("private-token"));
-        let (back, _) = import_text("dock_calendar_url = \"https://x.example/t.ics\"\n", r"C:\Users\Me").unwrap();
-        assert!(!back.contains("x.example"));
     }
 
     #[test]

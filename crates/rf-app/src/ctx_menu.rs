@@ -746,18 +746,6 @@ impl FolderView {
         if mp.convert && !in_archive && let Some(rows) = convert_rows(items) {
             v.push(Item::sub(t!("Dönüştür"), icon(L::Replace), rows));
         }
-        // a .torrent file, with HyperDownload installed: downloaded next to it
-        if items.len() == 1
-            && items[0].extension().is_some_and(|e| e.eq_ignore_ascii_case("torrent"))
-            && items[0].is_file()
-            && crate::addons::installed(crate::hyperdownload::ID).is_some()
-        {
-            let file = items[0].clone();
-            v.push(Item::action(t!("HyperDownload ile indir"), icon(L::Download), move |_, cx| {
-                let dir = file.parent().map(|d| d.to_path_buf()).unwrap_or_default();
-                crate::hyperdownload::download_torrent(file.clone(), dir, cx)
-            }));
-        }
         let extract_from = v.len();
         if mp.compress && !items.is_empty() && items.iter().all(|p| rf_archive::is_supported(p)) {
             use crate::status_center::ExtractTo;
@@ -832,10 +820,6 @@ impl FolderView {
                     .hint(crate::keymap_editor::menu_keys("Ctrl+Shift+`", cx))
                     .side(L::ShieldCheck, t!("Terminalde yönetici olarak aç"), true, move |_, _| open_terminal_admin(da.clone())),
             );
-        }
-        if single_dir && can_open_terminal(&target_dir) && crate::addons::installed(INALTERM).is_some() {
-            let d = target_dir.clone();
-            v.push(Item::action(t!("inalterm'de aç"), icon(L::SquareTerminal), move |_, _| open_in_inalterm(d.clone())));
         }
         if self.home_target().is_some() {
             // Home's recent items: take one off this list (issue 2360). The file stays, and Windows' own recent items are left
@@ -972,11 +956,6 @@ impl FolderView {
             v.push(new_row.clone());
             v.extend(paste_row.clone());
         }
-        // HyperDownload installed: a link downloaded into this folder (it was only in the command palette)
-        if !in_archive && !rf_win::ftp::is_remote(dir) && crate::addons::installed(crate::hyperdownload::ID).is_some() {
-            let row = Item::action(t!("Bağlantıdan indir…"), ic(L::Download, manage_c), act(me, |v, w, cx| v.download_from_link(w, cx)));
-            if grouped { manage_rows.push(row) } else { v.push(row) }
-        }
         let d = dir.to_path_buf();
         let pin_row = Item::action(t!("Kenar çubuğuna sabitle"), ic(L::Pin, manage_c), act(me, move |v, _, cx| v.pin(d.clone(), cx)));
         if !grouped {
@@ -1007,11 +986,6 @@ impl FolderView {
                 .hint(crate::keymap_editor::menu_keys("Ctrl+Shift+`", cx))
                 .side(L::ShieldCheck, t!("Terminalde yönetici olarak aç"), true, move |_, _| open_terminal_admin(da.clone()));
             if grouped { term_rows.push(row) } else { v.push(row) }
-            if crate::addons::installed(INALTERM).is_some() {
-                let d = dir.to_path_buf();
-                let row = Item::action(t!("inalterm'de aç"), ic(L::SquareTerminal, term_c), move |_, _| open_in_inalterm(d.clone()));
-                if grouped { term_rows.push(row) } else { v.push(row) }
-            }
         }
         // the folder organizer: only where the folder has rules
         if !self.is_search() && crate::organizer::has_rules_for(dir, cx) {
@@ -2245,29 +2219,6 @@ pub(crate) fn open_terminal(d: PathBuf) {
     });
 }
 
-/// The terminal add-on's id in `addons.json` (inalterm, `gelenmedya/inalterm`).
-pub(crate) const INALTERM: &str = "inalterm";
-
-/// What inalterm is started with: the folder, and rustyfiles' theme and language, so its window matches from its first frame (as
-/// HyperTask is started, `dock::actions::addon_launch`). The folder is an argument of its own, so a space in it needs no quoting.
-fn inalterm_args(dir: &std::path::Path, lang: &str, theme: crate::settings::ThemePref) -> Vec<std::ffi::OsString> {
-    vec!["--cwd".into(), dir.as_os_str().to_owned(), "--theme".into(), theme.code().into(), "--lang".into(), lang.into()]
-}
-
-/// "Open in inalterm": the terminal add-on, started in `d`. Off the UI thread, as [`open_terminal`]; only where a terminal can start.
-pub(crate) fn open_in_inalterm(d: PathBuf) {
-    let args = inalterm_args(&d, crate::i18n::active().code(), crate::settings::theme_override());
-    std::thread::spawn(move || {
-        if !can_open_terminal(&d) {
-            return;
-        }
-        let Some(exe) = crate::addons::program(INALTERM) else { return };
-        if let Err(e) = std::process::Command::new(&exe).args(&args).spawn() {
-            log::warn!("inalterm: could not start {}: {e}", exe.display());
-        }
-    });
-}
-
 /// "Open in Terminal as administrator" (Windows asks for permission). Off the UI thread, as [`open_terminal`].
 pub(crate) fn open_terminal_admin(d: PathBuf) {
     std::thread::spawn(move || {
@@ -2677,13 +2628,6 @@ mod terminal_tests {
         let _ = std::fs::remove_dir_all(&root);
     }
 
-    #[test]
-    fn inalterm_gets_the_folder_theme_and_language() {
-        let dir = Path::new(r"C:\Users\x\a folder");
-        let args = super::inalterm_args(dir, "ru-RU", crate::settings::ThemePref::Black);
-        let want: Vec<std::ffi::OsString> = ["--cwd", r"C:\Users\x\a folder", "--theme", "black", "--lang", "ru-RU"].iter().map(Into::into).collect();
-        assert_eq!(args, want, "the folder stays one argument, spaces and all");
-    }
 }
 
 #[cfg(test)]

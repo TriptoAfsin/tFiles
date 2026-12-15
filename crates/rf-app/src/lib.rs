@@ -2,7 +2,6 @@
 
 mod actions;
 mod admin_helper;
-mod torrent_choice;
 mod state_api;
 mod convert_audio;
 mod convert_cli;
@@ -21,11 +20,6 @@ mod fast_start;
 mod brand;
 mod settings_transfer;
 mod ferry;
-mod addons;
-mod addons_page;
-mod hyperdownload;
-mod hd_history;
-mod downloads_view;
 mod archive_view;
 mod bookmarks;
 mod bulk_rename;
@@ -117,7 +111,6 @@ mod themes;
 mod tfiles_themes;
 mod typeahead;
 mod win_e;
-mod themes_market;
 mod thumb_cache;
 mod workspace;
 
@@ -878,8 +871,6 @@ pub fn main() {
     // `--quick-search`: the quick search window, as its hotkey opens it (a shortcut of the
     // user's own can run this)
     let quick_search = std::env::args().nth(1).as_deref() == Some(quick_search::LAUNCH_ARG);
-    // `--hd-follow=<gid>`: started by HyperDownload's browser host: show that download (in the running window, or in a new one)
-    let hd_follow = std::env::args().nth(1).and_then(|a| a.strip_prefix("--hd-follow=").map(str::to_string));
     // `--snip`: our own screen snip and nothing else (see snip/): no window of the app, no forwarding to a running copy
     let snip_only = snip::is_arg(std::env::args().nth(1).as_deref());
     // the start at sign-in: no window (see background::START_ARG)
@@ -888,10 +879,7 @@ pub fn main() {
     let arg = arg.filter(|_| !open_look_settings && pick.is_none() && !quick_search && !background_start && !snip_only);
     // jump list task "New window"
     let new_window = arg.as_deref() == Some(rf_win::jumplist::NEW_WINDOW_ARG);
-    // `--downloads`: HyperDownload's window (a running rustyfiles opens it; a first start opens it beside its own window)
-    let downloads_window = arg.as_deref() == Some(downloads_view::LAUNCH_ARG);
-    // (`--hd-follow=` is not a folder either: it was handed to Explorer, which opened Documents, and the download was never shown)
-    let arg = arg.filter(|_| !new_window && !downloads_window && hd_follow.is_none());
+    let arg = arg.filter(|_| !new_window);
     let win_e = arg.as_deref() == Some(workspace::WIN_E_ARG);
     let explicit_this_pc = win_e || arg.as_deref().is_some_and(|a| a.eq_ignore_ascii_case(workspace::WIN_E_PLACE));
     // Keep the existing This PC target when Win+E starts a fresh process.
@@ -1082,9 +1070,7 @@ pub fn main() {
         _ if open_look_settings => format!("{}{}", settings_view::OPEN_PAGE_PREFIX, settings_arg.as_deref().unwrap_or_default()),
         _ if pick.is_some() => format!("{}{}", picker::PICK_PREFIX, pick.as_deref().unwrap_or_default()),
         _ if new_window => rf_win::jumplist::NEW_WINDOW_ARG.to_string(),
-        _ if downloads_window => downloads_view::LAUNCH_ARG.to_string(),
         _ if quick_search => quick_search::LAUNCH_ARG.to_string(),
-        _ if hd_follow.is_some() => format!("{}{}", hyperdownload::FOLLOW_PREFIX, hd_follow.as_deref().unwrap_or_default()),
         _ if background_start => background::START_MSG.to_string(),
         _ if select.is_some() => format!("{}{}", workspace::SELECT_PREFIX, select.as_deref().unwrap_or_default()),
         _ if win_e => workspace::WIN_E_ARG.to_string(),
@@ -1146,15 +1132,8 @@ pub fn main() {
     // second launches: each comes with the acknowledgement it waits for (the other senders of ipc_tx need none)
     let (launch_tx, launch_rx) = futures::channel::mpsc::unbounded::<(String, rf_win::handover::Ack)>();
     // (this process is the first: its own extra folders open as tabs once the window is there, like second launches do)
-    // (this process is the first one and was started for a browser download: it is shown once the window is there)
-    if let Some(gid) = &hd_follow {
-        let _ = ipc_tx.unbounded_send(format!("{}{gid}", hyperdownload::FOLLOW_PREFIX));
-    }
     for folder in more_folders {
         let _ = ipc_tx.unbounded_send(folder);
-    }
-    if downloads_window {
-        let _ = ipc_tx.unbounded_send(downloads_view::LAUNCH_ARG.to_string());
     }
     if let Some(rx) = shell_select {
         let tx = ipc_tx.clone();
@@ -1275,12 +1254,6 @@ pub fn main() {
         // updates from GitHub Releases (installed copies only)
         installer::set_beta_updates(cx.global::<settings::Settings>().beta_updates);
         installer::spawn_checks(cx, |cx| cx.refresh_windows());
-        // add-on updates: looked for in the background, offered in the status bar (or installed, when the user wants that)
-        addons_page::start_checks(cx);
-        // HyperDownload's browser registration, when an older rustyfiles wrote it without an extension id this one knows
-        if std::env::var_os("RUSTYFILES_MULTI_INSTANCE").is_none() {
-            let _ = std::thread::Builder::new().name("hd-host".into()).spawn(hyperdownload::refresh_host_if_stale);
-        }
         // DirectLook ayrı süreç: önceden başlatılır ki ilk Boşluk beklemesin (testlerde değil)
         if cx.global::<settings::Settings>().directlook_enabled && std::env::var_os("RUSTYFILES_MULTI_INSTANCE").is_none() {
             look::ipc::send(look::ipc::Msg::Wake, true);

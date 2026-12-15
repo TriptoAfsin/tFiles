@@ -63,7 +63,6 @@ pub enum Sub {
     LookWindow,
     LookContent,
     LookTypes,
-    Addons,
     Ferry,
     Organizer,
     Performance,
@@ -84,7 +83,7 @@ pub const CATS: [(Cat, L, &str); 12] = [
     (Cat::Search, L::Search, "Arama"),
     (Cat::Shell, L::PanelBottom, "Windows ile bütünleşme"),
     (Cat::Look, L::Eye, "DirectLook"),
-    (Cat::Addons, L::Package, "Eklentiler"),
+    (Cat::Addons, L::Package, "Araçlar"),
     (Cat::Advanced, L::Wrench, "Gelişmiş"),
     (Cat::About, L::Info, "Hakkında"),
 ];
@@ -113,7 +112,7 @@ const fn s(sub: Sub, cat: Cat, icon: L, name: &'static str, blurb: &'static str,
 }
 
 /// Every sub-page, in the order of its category's cards.
-pub static SUBS: [SubInfo; 41] = [
+pub static SUBS: [SubInfo; 40] = [
     s(Sub::GeneralLanguage, Cat::General, L::Languages, "Dil ve bölge", "Arayüzün dili, tarih ve boyut biçimi", true),
     s(Sub::GeneralStartup, Cat::General, L::Power, "Başlangıç", "Açılışta ne açılır, Windows ile başlatma, arka planda çalışma", true),
     s(Sub::GeneralOps, Cat::General, L::ListChecks, "İşlemler ve bildirimler", "Kopyalama ilerlemesi, bitince bildirim ve ses", true),
@@ -149,7 +148,6 @@ pub static SUBS: [SubInfo; 41] = [
     s(Sub::LookWindow, Cat::Look, L::Eye, "Pencere", "DirectLook'u açma, penceresi ve davranışı", true),
     s(Sub::LookContent, Cat::Look, L::FileText, "İçerik", "Resim zemini, videolar, metin", true),
     s(Sub::LookTypes, Cat::Look, L::FileType, "Önizlenecek dosyalar", "Hangi dosyaların önizleneceği", true),
-    s(Sub::Addons, Cat::Addons, L::Package, "Eklenti mağazası", "Eklentileri ve temaları kurma, kaldırma", true),
     s(Sub::Ferry, Cat::Addons, L::Send, "Ferry", "Yakındaki cihazlara dosya gönderme", true),
     s(Sub::Organizer, Cat::Addons, L::WandSparkles, "Dosya düzenleyici", "Klasörleri kurallarla düzenleme", true),
     s(Sub::Performance, Cat::Advanced, L::Gauge, "Performans", "Çizim yöntemi, performans bilgisi", true),
@@ -208,7 +206,6 @@ pub fn from_old(page: Page) -> Place {
         Page::Look => Sub::LookWindow,
         Page::Ferry => Sub::Ferry,
         Page::Search => Sub::HyperSearch,
-        Page::Addons => Sub::Addons,
         Page::Advanced => Sub::Performance,
         Page::Organizer => Sub::Organizer,
         Page::About => Sub::About,
@@ -230,7 +227,6 @@ pub fn place_from_arg(name: &str) -> Place {
         "filetypes" => Place::sub(Sub::FileTypes),
         "hypersearch" => Place::sub(Sub::HyperSearch),
         "advanced" => Place::cat(Cat::Advanced),
-        "addons" => Place::sub(Sub::Addons),
         "about" => Place::sub(Sub::About),
         // (DirectLook's own "Settings": its page, as before the categories)
         "directlook" => Place::sub(Sub::LookWindow),
@@ -293,7 +289,6 @@ pub fn arg_of(sub: Sub) -> &'static str {
         Sub::LookWindow => "window",
         Sub::LookContent => "content",
         Sub::LookTypes => "files",
-        Sub::Addons => "addons",
         Sub::Ferry => "ferry",
         Sub::Organizer => "organizer",
         Sub::Performance => "performance",
@@ -338,7 +333,6 @@ mod tests {
         for (arg, page) in [
             ("filetypes", Page::FileTypes),
             ("hypersearch", Page::Search),
-            ("addons", Page::Addons),
             ("about", Page::About),
             ("look", Page::Look),
             ("", Page::Look),

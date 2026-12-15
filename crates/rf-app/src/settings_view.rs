@@ -35,13 +35,12 @@ pub enum Page {
     Look,
     Ferry,
     Search,
-    Addons,
     Advanced,
     Organizer,
     About,
 }
 
-const PAGES: [(Page, L, &str); 14] = [
+const PAGES: [(Page, L, &str); 13] = [
     (Page::General, L::Settings, "Genel"),
     (Page::Appearance, L::Palette, "Görünüm"),
     (Page::Layout, L::LayoutGrid, "Sayfa düzeni"),
@@ -52,7 +51,6 @@ const PAGES: [(Page, L, &str); 14] = [
     (Page::Look, L::Eye, "DirectLook"),
     (Page::Search, L::Search, "HyperSearch"),
     (Page::Ferry, L::Send, "Ferry"),
-    (Page::Addons, L::Package, "Eklenti mağazası"),
     (Page::Advanced, L::Wrench, "Gelişmiş"),
     (Page::Organizer, L::WandSparkles, "Dosya düzenleyici"),
     (Page::About, L::Info, "Hakkında"),
@@ -131,13 +129,6 @@ fn ui(cx: &mut App) -> &mut Ui {
         cx.set_global(Ui { at: Place::sub(Sub::GeneralLanguage), query_now: String::new(), result_for: None, open: HashSet::new(), search: None, hg_focus: Vec::new(), pane_w: 0.0 });
     }
     cx.global_mut::<Ui>()
-}
-
-/// How wide the settings of the page shown are (the pane without the list of pages), logical px; 0 before the first paint. The store
-/// page chooses how many cards go in a row by it.
-pub(crate) fn content_width(cx: &mut App) -> f32 {
-    let w = ui(cx).pane_w;
-    if w <= 0.0 { 0.0 } else { w - if nav_is_strip(w) { NAV_STRIP_W } else { NAV_W } - 44.0 }
 }
 
 /// A setting found while every page is built for the search: its texts and where it is.
@@ -525,7 +516,6 @@ fn build_page(page: Page, p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyEle
         Page::Look => look(p, s, cx),
         Page::Ferry => crate::ferry::page(p, s, cx),
         Page::Search => quick_search_cards(p, s, cx),
-        Page::Addons => crate::addons_page::page(p, cx),
         // the developer tools are a part of Gelişmiş (they had a page of their own)
         Page::Advanced => {
             let mut v = advanced(p, s, cx);
@@ -550,7 +540,6 @@ pub fn page_from_arg(name: &str) -> Page {
         "filetypes" => Page::FileTypes,
         "hypersearch" => Page::Search,
         "advanced" => Page::Advanced,
-        "addons" => Page::Addons,
         "about" => Page::About,
         _ => Page::Look,
     }
@@ -1181,10 +1170,6 @@ pub fn render(p: &Palette, window: &mut Window, cx: &mut App, lens_owner: bool, 
     PAGE_SCROLL.with(|h| *h.borrow_mut() = Some(scroll.clone()));
     // (the page is built while its tab's view is drawn: that view)
     DESC_OWNER.with(|o| o.set(Some(window.current_view())));
-    if page == Some(Page::Addons) {
-        // (the store's theme search is an input, which needs the window)
-        crate::addons_page::ensure_search(window, cx);
-    }
     let s = cx.global::<Settings>().clone();
     let search = match ui(cx).search.clone() {
         Some(e) => e,
@@ -5558,7 +5543,6 @@ mod ext_tests {
     /// The Dock's "Dock settings" opened DirectLook's page while rustyfiles ran: the page's name has to reach the running copy.
     #[test]
     fn a_settings_page_is_known_by_its_argument() {
-        assert_eq!(super::page_from_arg("addons"), super::Page::Addons);
         assert_eq!(super::page_from_arg(""), super::Page::Look);
     }
 
