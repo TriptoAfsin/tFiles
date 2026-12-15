@@ -9985,6 +9985,9 @@ impl FolderView {
                                 .w(px(DL_BAR))
                                 .flex_shrink_0()
                                 .h(px(14.))
+                                // (tFiles: slightly rounded, as the owner asked; the track clips the fill, so a short fill keeps a square end)
+                                .rounded(px(3.))
+                                .overflow_hidden()
                                 .bg(p.pressed)
                                 .child(div().h_full().bg(bar_color).w(relative(frac))),
                         )
