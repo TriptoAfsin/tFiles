@@ -1177,7 +1177,8 @@ pub struct Settings {
     pub seasonal_strip_seen: String,
     /// The decorations were turned off once in every file (`migrate`, 2026-12-14).
     pub seasonal_reset_done: bool,
-    /// tFiles: "Windows' icons while pictures load" was turned to Folders once in every file (`migrate`, 2026-12-15).
+    /// tFiles: "Windows' icons while pictures load" was turned from Off to All once in every file (`migrate`, 2026-12-15): the owner
+    /// wants Windows' own folder and file icons unless a user changes it.
     pub tfiles_folder_icons_done: bool,
     pub show_toolbar: bool,
     pub show_statusbar: bool,
@@ -1715,9 +1716,9 @@ impl Default for Settings {
             show_dot_files: true,
             show_thumbnails: true,
             list_thumbnails: true,
-            // tFiles: a folder without its own picture (yet) shows Explorer's folder, not our outline, in a fresh install (the owner's
-            // pick, 2026-12-15); a settings file that has the key keeps its value
-            windows_placeholder_icons: PlaceholderIconsPref::Folders,
+            // tFiles: folders and files without their own picture (yet) show Windows' icons, not our outlines, in a fresh install (the
+            // owner's pick, 2026-12-15: "respect what Windows already has"); Settings › Files can still change it
+            windows_placeholder_icons: PlaceholderIconsPref::All,
             windows_preview_icons: None,
             bookmarks_bar: false,
             bookmarks_live_drag: true,
@@ -2260,7 +2261,7 @@ impl Settings {
         // 2026-12-15). Once: set back afterwards, it stays as set.
         if !self.tfiles_folder_icons_done {
             if self.windows_placeholder_icons == PlaceholderIconsPref::Off {
-                self.windows_placeholder_icons = PlaceholderIconsPref::Folders;
+                self.windows_placeholder_icons = PlaceholderIconsPref::All;
             }
             self.tfiles_folder_icons_done = true;
         }
@@ -2647,7 +2648,7 @@ mod tests {
         use super::PlaceholderIconsPref as P;
         let mut s = super::Settings::parse_lenient("windows_placeholder_icons = false\n").unwrap();
         s.migrate();
-        assert_eq!(s.windows_placeholder_icons, P::Folders);
+        assert_eq!(s.windows_placeholder_icons, P::All);
         // "All" is kept, and off chosen again afterwards stays off
         let mut s = super::Settings::parse_lenient("windows_placeholder_icons = \"all\"\n").unwrap();
         s.migrate();
@@ -3109,9 +3110,9 @@ theme = \"dark\"
         }
         assert_eq!(Settings::parse_lenient("windows_placeholder_icons = \"off\"\n").unwrap().windows_placeholder_icons, P::Off);
         assert_eq!(Settings::parse_lenient("windows_placeholder_icons = \"all\"\n").unwrap().windows_placeholder_icons, P::All);
-        // unknown value falls back to the default (tFiles: Folders) without losing neighbouring fields
+        // unknown value falls back to the default (tFiles: All, Windows' own icons) without losing neighbouring fields
         let bad = Settings::parse_lenient("windows_placeholder_icons = \"bogus\"\nshow_hidden = true\n").unwrap();
-        assert_eq!(bad.windows_placeholder_icons, P::Folders);
+        assert_eq!(bad.windows_placeholder_icons, P::All);
         assert!(bad.show_hidden);
         // preview pane override defaults to following windows_placeholder_icons and leaves no key until set
         let legacy_on = Settings::parse_lenient("windows_placeholder_icons = true\n").unwrap();
