@@ -76,72 +76,39 @@
 //!
 //! Everything that blocks (COM, the shell, the disk, other programs' windows) is documented as such and meant for a worker thread.
 
-pub mod appmenu;
-pub mod attention;
-pub mod badges;
-pub mod band;
-pub mod band_backdrop;
 pub mod calendar;
 pub mod clock;
-pub mod corners;
 pub mod covered;
 pub mod dragkeys;
-pub mod empty_spot;
 pub mod fullscreen;
-pub mod gaps;
-pub mod grow;
-pub mod hyperisland;
-pub mod grow_panels;
-pub mod hit;
 pub mod hover;
-pub mod icon_shadow;
 pub mod iconload;
 pub mod iconpick;
 pub mod icons;
 pub mod identity;
 pub mod island;
-pub mod lang_hint;
 pub mod launch;
 pub mod layout;
 pub mod linkicon;
 pub mod magnify;
 pub mod model;
 pub mod monitors;
-pub mod ownpins;
 pub mod panel;
-pub mod pinorder;
 pub mod pins;
-pub mod preview;
-pub mod power;
 pub mod resample;
 pub mod startapps;
-pub mod startdrag;
-pub mod startkeys;
 pub mod startlist;
-pub mod startpage;
-pub mod startpane;
-pub mod startpins;
 pub mod startrecent;
 pub mod startuser;
-pub mod status_order;
-pub mod size;
 pub mod spring;
-pub mod size_live;
 pub mod system;
 pub mod taskmgr;
 pub mod thin;
-pub mod toastpos;
-pub mod tray_order;
-pub mod tray_strip;
-pub mod tray_tip;
-pub mod triggers;
-pub mod winmove;
 pub mod winops;
-pub mod zoomwatch;
 
 pub use layout::{Islands, Rect, Widths};
 pub use model::{ClickAction, DockApp, DockItem, HiddenPlaces, IconSource, Launch, PinnedApp, Place};
-pub use system::{DockSystem, MonitorInfo, SystemEvent, primary_monitor};
+pub use system::{MonitorInfo, primary_monitor};
 
 /// The window in front for the click decision: its root owner (a dialog of an app counts as that app being in front), 0 when none.
 ///

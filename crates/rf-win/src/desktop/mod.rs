@@ -22,23 +22,14 @@
 //! Every shell call that is not a plain file call goes through [`crate::sta::call`] (workers that call the shell themselves hang it:
 //! see the comment there). Every function may block; none belongs on the UI thread.
 
-pub mod bare;
 pub mod binwatch;
 pub mod cornerpatch;
 pub mod cover;
-pub mod import;
 pub mod items;
 pub mod monitors;
 pub mod regnotify;
-pub mod registry;
-pub mod render;
 pub mod shared_delete;
-pub mod showdesktop;
-pub mod themewall;
-pub mod wallcache;
 pub mod wallhost;
-pub mod wallpaper;
-pub mod wallwatch;
 
 /// The longest the shell thread is waited for in this module.
 pub(crate) const SHELL_LIMIT: std::time::Duration = std::time::Duration::from_secs(5);
@@ -147,10 +138,6 @@ impl Default for Gate {
         Self::new()
     }
 }
-
-/// The one gate for everything in this module that makes the shell thread activate a COM class whose server may not be there
-/// (`IDesktopWallpaper` with no Explorer is shell plan test T3, not yet run; `ShellWindows` likewise).
-pub(crate) static COM_ACTIVATION: Gate = Gate::new();
 
 #[cfg(test)]
 mod tests {

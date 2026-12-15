@@ -43,15 +43,6 @@ impl TypeSelect {
         (0..n).map(|k| &items[(start + k) % n]).find(|(_, name)| fold_case(name).starts_with(&needle)).map(|(id, _)| id.clone())
     }
 
-    /// Typing is in progress (the Space key then belongs to the name, not to the previewer).
-    pub fn typing(&self, now_ms: u64) -> bool {
-        !self.text.is_empty() && self.last_ms.is_some_and(|t| now_ms.saturating_sub(t) <= WINDOW_MS)
-    }
-
-    pub fn reset(&mut self) {
-        self.text.clear();
-        self.last_ms = None;
-    }
 }
 
 #[cfg(test)]
@@ -84,8 +75,6 @@ mod tests {
         assert_eq!(t.key("a", 0, &it, Some(&ItemId::user("apple"))), Some(ItemId::user("avocado")), "fresh: after the cursor");
         // 1.5 s later: new text, after the cursor again (which wraps to apple)
         assert_eq!(t.key("a", 1500, &it, Some(&ItemId::user("avocado"))), Some(ItemId::user("apple")));
-        assert!(t.typing(1600));
-        assert!(!t.typing(1500 + WINDOW_MS + 1));
     }
 
     #[test]
@@ -106,10 +95,9 @@ mod tests {
         let it = items(&["Işık", "ilke", "İnek"]);
         let mut t = TypeSelect::default();
         assert_eq!(t.key("i", 0, &it, None), Some(ItemId::user("Işık")), "ı and i fold together");
-        t.reset();
+        let mut t = TypeSelect::default();
         assert_eq!(t.key("\u{8}", 10, &it, None), None);
         assert_eq!(t.key("", 20, &it, None), None);
         assert_eq!(t.key::<ItemId>("x", 30, &[], None), None);
-        assert!(!t.typing(31), "nothing was typed");
     }
 }

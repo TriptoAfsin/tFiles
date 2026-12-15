@@ -377,11 +377,6 @@ pub fn show_context_original_icons(menu: Menu, pos: Point<Pixels>, window: &mut 
     show_ex(menu, pos, None, explorer_context, true, None, 0., window, cx)
 }
 
-/// Desktop menus match the Dock's glass in Automatic mode, even when their own window has no glass.
-pub fn show_on_glass(menu: Menu, pos: Point<Pixels>, window: &mut Window, cx: &mut App) -> Entity<MenuView> {
-    show_ex(menu, pos, Some(crate::settings::glass_available()), false, false, None, 0., window, cx)
-}
-
 /// [`show`] at least `width` wide: a menu of long names (Windows Terminal's profiles, "Developer Command Prompt for VS 18") that
 /// the usual width would cut short. Its submenus are as wide.
 pub fn show_wide(menu: Menu, pos: Point<Pixels>, width: f32, window: &mut Window, cx: &mut App) -> Entity<MenuView> {

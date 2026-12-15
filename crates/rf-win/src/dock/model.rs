@@ -945,14 +945,9 @@ mod tests {
         let a = apps(&items)[0].clone();
         assert_eq!(a.icon, IconSource::Packaged(ID.into()));
         assert_eq!(a.launch, Some(Launch::Packaged(ID.into())));
-        // pinned from the dock, it is that app, not the browser
-        let pinned = crate::dock::ownpins::pin_from_app(&a).unwrap().to_pinned();
-        assert!(pin_matches(&pinned, &window.group(), std::slice::from_ref(&window)));
-        let tab = task(8, CHROME, Some("Chrome"));
         // the site's shortcut removed: the shell knows no such id, and the window is the browser's as before
         let gone = merge_with(&[], vec![group(vec![window.clone()])], 0, |_| true, &|_| false);
         assert_eq!(apps(&gone)[0].icon, IconSource::File(CHROME.into()));
-        assert!(!pin_matches(&pinned, &tab.group(), std::slice::from_ref(&tab)));
     }
 
     #[test]

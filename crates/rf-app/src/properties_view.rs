@@ -44,19 +44,13 @@ const SYSTEM: u32 = 0x4;
 pub enum Lock {
     /// Every edit may be applied.
     Open,
-    /// The file belongs to every account on the shared desktop. The file itself stays locked. The Compatibility settings still save because Windows keeps them for this user alone (issue 2073).
-    Shared,
-    /// Nothing may be applied. The desktop preview uses this for files it must not change.
-    ReadOnly,
 }
 
 impl Lock {
-    /// Whether Apply may go ahead with these edits. A shared file lets only the Compatibility settings through.
-    fn allows(self, compat_changed: bool, file_changed: bool) -> bool {
+    /// Whether Apply may go ahead with these edits.
+    fn allows(self, _compat_changed: bool, _file_changed: bool) -> bool {
         match self {
             Lock::Open => true,
-            Lock::Shared => compat_changed && !file_changed,
-            Lock::ReadOnly => false,
         }
     }
 }
@@ -2489,7 +2483,7 @@ impl Render for PropsView {
 #[cfg(test)]
 mod tests {
     use super::{
-        ARCHIVE, AtomicBool, Lock, NOT_INDEXED, Path, READONLY, attrs_from, breakable, is_pe, is_root, merge_attrs, signable, title_bar_content_width,
+        ARCHIVE, AtomicBool, NOT_INDEXED, Path, READONLY, attrs_from, breakable, is_pe, is_root, merge_attrs, signable, title_bar_content_width,
         unbreakable, walk,
     };
 
@@ -2503,16 +2497,6 @@ mod tests {
         assert_eq!(unbreakable("3,53 MB (3.699.550 bayt)"), "3,53 MB (3.699.550 bayt)");
         assert_eq!(unbreakable(&breakable("a\u{200B}b.txt")), "a\u{200B}b.txt");
         assert_eq!(unbreakable(r"C:\a\ b"), r"C:\a\ b");
-    }
-
-    #[test]
-    fn a_shared_file_lets_only_its_compatibility_settings_save() {
-        // issue 2073: the shortcut sits on the shared desktop and the Compatibility settings live with this user alone
-        assert!(Lock::Shared.allows(true, false));
-        assert!(!Lock::Shared.allows(true, true));
-        assert!(!Lock::Shared.allows(false, true));
-        assert!(!Lock::ReadOnly.allows(true, false));
-        assert!(Lock::Open.allows(true, true));
     }
 
     #[test]

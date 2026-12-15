@@ -480,7 +480,7 @@ fn ensure_started() {
     if let Some(mut stale) = g.take() && let Some(join) = stale.join.take() {
         let _ = join.join();
     }
-    let build = rf_shellguard::winro::build().and_then(|s| parse_build_number(&s));
+    let build = Some(crate::osver::build()).filter(|b| *b > 0);
     let layout = layout_for_build(build);
     LAYOUT_CODE.store(layout.code(), Ordering::Release);
 

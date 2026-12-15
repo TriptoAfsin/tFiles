@@ -55,13 +55,13 @@ jobs:
           "version=$v" | Out-File -Append $env:GITHUB_OUTPUT
       - name: Build
         # (the same programs as upstream's release: see release.yml for what each is)
-        run: cargo build --release --locked -p rf-app -p rf-dialog -p rf-shellguard -p rf-elevate -p rf-launcher
+        run: cargo build --release --locked -p rf-app -p rf-dialog -p rf-elevate -p rf-launcher
       - name: Collect files
         shell: pwsh
         run: |
           New-Item -ItemType Directory publish, launcher | Out-Null
           $a = 'target/release'
-          Copy-Item "$a/rustyfiles.exe", "$a/directlook.exe", "$a/rustyfiles-shellguard.exe", "$a/rustyfiles-elevated.exe", "$a/rustyfiles_dialog.dll", LICENSE publish
+          Copy-Item "$a/rustyfiles.exe", "$a/directlook.exe", "$a/rustyfiles-elevated.exe", "$a/rustyfiles_dialog.dll", LICENSE publish
           # (the launcher takes the place of Velopack's stub while packing, scripts/vpk-sign.ps1: not one of the program files)
           Copy-Item "$a/rustyfiles-launcher.exe" launcher
       - name: Install vpk

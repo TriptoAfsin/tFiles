@@ -15,8 +15,7 @@ use gpui_kit::*;
 
 use super::finish::{self, Made};
 use super::plan::{self, Headline, Outcome, TextRead};
-use crate::dock::look::Palette;
-use crate::dock::panel_parts::Look;
+use super::look::{Look, Palette};
 use crate::glass_watch::{self, PopupGlass};
 use crate::t;
 
@@ -99,12 +98,9 @@ impl NoticeView {
     pub fn begin(&mut self, cx: &mut Context<Self>) {
         self.started = Instant::now();
         if self.popup.is_none() && self.hwnd != 0 {
-            // (the Dock panels' way, as the Alt+Tab switcher took in issue 2249: with the Dock's "Solid background" there is no glass
-            // and no capture exclusion either, so the notice shows in recordings like the other panels; issue 2349)
-            if !crate::dock::look::plain() {
-                crate::glass::keep_out_of_capture(self.hwnd);
-            }
-            self.popup = Some(PopupGlass::start_dock_panel(self.hwnd, self.dark));
+            // (with glass the window stays out of capture, or the glass would show a bent copy of this very window behind it; issue 2349)
+            crate::glass::keep_out_of_capture(self.hwnd);
+            self.popup = Some(PopupGlass::start_panel(self.hwnd, self.dark));
             self._watch = Some(glass_watch::watch(cx, |t: &mut NoticeView| t.popup.as_mut()));
         }
         let timer = cx.spawn(async move |this, cx| {
@@ -222,7 +218,7 @@ impl NoticeView {
 impl Render for NoticeView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let look = Look::of(Palette { mix: if self.dark { 0.0 } else { 1.0 } });
-        let fill = glass_watch::dock_panel_fill(self.dark, self.popup.as_ref().is_none_or(|g| g.fallback()));
+        let fill = glass_watch::panel_fill(self.dark, self.popup.as_ref().is_none_or(|g| g.fallback()));
         let (hover, pressed) = (look.pal.hover_fill().hsla(), look.pal.pressed_fill().hsla());
         let headline = plan::headline(&self.outcome);
         let text_line = self.text.as_ref().and_then(text_headline);
@@ -327,7 +323,7 @@ mod tests {
 
     #[test]
     fn the_second_line_is_the_size_then_the_file_name_and_says_when_a_save_failed_or_is_going_on() {
-        crate::dock_page::while_turkish(|| {
+        crate::settings_view::while_turkish(|| {
             assert_eq!(subtitle(&outcome(None), false, None), "1280 \u{d7} 720");
             let saved = outcome(Some(Ok(PathBuf::from("C:\\x\\Ekran alıntısı 2026-11-13 030405.png"))));
             assert_eq!(subtitle(&saved, false, None), "Ekran alıntısı 2026-11-13 030405.png");
@@ -340,7 +336,7 @@ mod tests {
 
     #[test]
     fn metni_kopyala_says_what_it_is_doing_and_what_it_found() {
-        crate::dock_page::while_turkish(|| {
+        crate::settings_view::while_turkish(|| {
             let o = outcome(None);
             assert_eq!(subtitle(&o, false, Some(&TextRead::Reading)), "Metin okunuyor…");
             assert_eq!(subtitle(&o, false, Some(&TextRead::Copied { first_line: "Hata 0x80070005".into() })), "Hata 0x80070005");
@@ -357,7 +353,7 @@ mod tests {
 
     #[test]
     fn every_headline_has_its_words() {
-        crate::dock_page::while_turkish(|| {
+        crate::settings_view::while_turkish(|| {
             assert_eq!(headline_text(Headline::Copied), "Panoya kopyalandı");
             assert_eq!(headline_text(Headline::CopiedAndSaved), "Panoya kopyalandı ve kaydedildi");
             assert_eq!(headline_text(Headline::SavedOnly), "Kaydedildi");

@@ -7488,7 +7488,15 @@ impl FolderView {
             }
             LocationWay::NewTab => cx.emit(FolderEvent::OpenInNewTabSelecting(loc, name)),
             // (a window of its own with the file selected: what a second launch with Explorer's `/select,` gives)
-            LocationWay::NewWindow => crate::dock::actions::run_rustyfiles(crate::dock::actions::show_in_folder_args(target)),
+            LocationWay::NewWindow => {
+                let args = vec![format!("/select,{}", target.display())];
+                std::thread::spawn(move || {
+                    let Ok(exe) = std::env::current_exe() else { return };
+                    if let Err(e) = std::process::Command::new(exe).args(&args).spawn() {
+                        log::warn!("cannot start rustyfiles {args:?}: {e}");
+                    }
+                });
+            }
         }
     }
 

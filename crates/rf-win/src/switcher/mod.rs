@@ -28,10 +28,8 @@ pub mod layout;
 pub mod mru;
 pub mod rules;
 pub mod select;
-pub mod session;
 pub mod source;
 pub mod thumbs;
-pub mod watch;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

@@ -24,8 +24,10 @@ const NOTIFY_AFTER: Duration = Duration::from_secs(10);
 /// The argument of the start at sign-in (`rf_win::dialogs::set_start_with_windows`): the app starts with no window. What runs in the
 /// background starts as at any start (the Dock, DirectLook, the update check, the tray icon when the setting has it); the first window
 /// comes when the user opens rustyfiles, at once, since the process is already there. A start like this while rustyfiles already runs
-/// only greets it (`search_pipe::START_MSG`, which opens nothing).
+/// only greets it (`START_MSG`, which opens nothing).
 pub const START_ARG: &str = "--background";
+/// What the greeting says; the running app swallows it (see `workspace::route_ipc_shown`).
+pub const START_MSG: &str = "\u{1}no-window";
 
 pub fn quitting() -> bool {
     QUITTING.load(Ordering::Relaxed)
@@ -44,13 +46,9 @@ fn labels() -> rf_win::tray::Labels {
 /// Bu süreç DirectLook: rustyfiles'ın bildirim alanı simgesi gösterilmez (DirectLook'un kendisi var).
 pub static DIRECTLOOK_PROCESS: AtomicBool = AtomicBool::new(false);
 
-/// This process is the dock (`rustyfiles --dock`): a side process like DirectLook, so it owns no tray icon, no name index and no
-/// hotkey, and does not start or stop the dock itself.
-pub static DOCK_PROCESS: AtomicBool = AtomicBool::new(false);
-
-/// A process that only helps the main rustyfiles (DirectLook, the dock) and must leave the machine-wide things to it.
+/// A process that only helps the main rustyfiles (DirectLook) and must leave the machine-wide things to it.
 pub fn side_process() -> bool {
-    DIRECTLOOK_PROCESS.load(Ordering::Relaxed) || DOCK_PROCESS.load(Ordering::Relaxed)
+    DIRECTLOOK_PROCESS.load(Ordering::Relaxed)
 }
 
 /// Records whether this process owns the main single-instance lock and can activate main-process services.
@@ -176,9 +174,6 @@ fn on_tray(e: rf_win::tray::TrayEvent, cx: &mut App) {
 /// Explorer: it is the taskbar then, and quitting the file manager must not take the taskbar away.
 pub fn quit_all(cx: &mut App) {
     QUITTING.store(true, Ordering::Relaxed);
-    if rf_win::engine_guard::shell_present() {
-        crate::dock::control::stop_now();
-    }
     // (sent here and now, not from a thread of its own: this process is about to end). Not when DirectLook has work of its own, the
     // Space key in Explorer and on the desktop (issue 681: after an Exit, Space in Explorer no longer worked until the next sign-in).
     if !crate::look::config::LookSettings::load().stays_alone() {

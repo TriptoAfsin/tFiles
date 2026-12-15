@@ -27,8 +27,6 @@ use crate::theme::{self, Palette};
 pub enum Page {
     General,
     Appearance,
-    Dock,
-    Desktop,
     Layout,
     Files,
     FileTypes,
@@ -43,11 +41,9 @@ pub enum Page {
     About,
 }
 
-const PAGES: [(Page, L, &str); 16] = [
+const PAGES: [(Page, L, &str); 14] = [
     (Page::General, L::Settings, "Genel"),
     (Page::Appearance, L::Palette, "Görünüm"),
-    (Page::Dock, L::PanelBottom, "Dock"),
-    (Page::Desktop, L::Monitor, "Masaüstü"),
     (Page::Layout, L::LayoutGrid, "Sayfa düzeni"),
     (Page::Files, L::Folder, "Dosyalar ve klasörler"),
     (Page::FileTypes, L::FileType, "Dosya türleri"),
@@ -61,6 +57,25 @@ const PAGES: [(Page, L, &str); 16] = [
     (Page::Organizer, L::WandSparkles, "Dosya düzenleyici"),
     (Page::About, L::Info, "Hakkında"),
 ];
+
+/// For tests that compare texts: the interface language is one process-wide value and one test of `i18n` switches it for a few
+/// milliseconds, so a test that reads the Turkish keys runs its body again when the language was not Turkish all the way through.
+#[cfg(test)]
+pub(crate) fn while_turkish(body: impl Fn()) {
+    for _ in 0..400 {
+        if crate::i18n::is_tr() {
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(&body));
+            if crate::i18n::is_tr() {
+                if let Err(e) = result {
+                    std::panic::resume_unwind(e);
+                }
+                return;
+            }
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    panic!("the interface language did not settle on Turkish");
+}
 
 /// The pages that are experimental: marked with a small "Deneysel" pill in the page list and "(deneysel)" in their title. The mark is
 /// NOT part of the page name in [`PAGES`], so the search and the translations still know the pages as "Dock" and "Masaüstü".
@@ -200,7 +215,7 @@ fn desc_short(text: &str, at: usize) -> String {
 /// The settings whose description is a warning that must stay whole (what the switch does to Windows' sign-in or asks the
 /// administrator for).
 fn never_cut(title: &str) -> bool {
-    [t!("Yönetici izni gereken özellikler"), t!("Windows kabuğu olarak rustyfiles (deneysel)")].contains(&title)
+    [t!("Yönetici izni gereken özellikler")].contains(&title)
 }
 
 /// `text` written so that Markdown shows it as it is: every punctuation mark Markdown could read is escaped, and a line break stays
@@ -372,7 +387,6 @@ const SEARCH_WORDS: &[(&str, &str)] = &[
     ("Başka yerden açılan klasörler", "new tab new window separate windows open folder tabs explorer win+e double click desktop yeni sekme yeni pencere ayrı pencere klasör aç sekmeler masaüstü"),
     ("Varsayılan dosya yöneticisi olarak ayarla", "default file explorer win+e replace explorer open folders varsayılan dosya gezgini explorer yerine"),
     ("Explorer'da açılan klasör pencereleri", "file explorer windows replace explorer catch dosya gezgini explorer yerine"),
-    ("Windows kabuğu olarak rustyfiles (deneysel)", "shell explorer.exe replace explorer desktop taskbar start menu kabuk masaüstü görev çubuğu başlat"),
     ("Pencere kapatılınca arka planda çalışmaya devam et", "background tray fast start win+e speed arka plan tepsi hızlı açılış"),
     ("Windows başladığında rustyfiles'ı aç", "startup autostart boot sign in başlangıç otomatik başlat açılış"),
 ];
@@ -453,7 +467,6 @@ const SOURCES: &[(Page, &[Sub])] = &[
     (Page::Appearance, &[Sub::AppearanceTheme, Sub::AppearanceWindow, Sub::Tabs, Sub::AppearanceBars, Sub::AppearanceSidebar, Sub::FilesView, Sub::FilesPreview, Sub::AppearanceHome]),
     (Page::Advanced, &[Sub::FilesArchives, Sub::GeneralBackup, Sub::GeneralStartup, Sub::GeneralOps, Sub::FilesCopy, Sub::FilesDelete, Sub::Performance, Sub::Integration, Sub::Admin, Sub::ContextMenu, Sub::Diagnostics, Sub::Developer]),
     (Page::Look, &[Sub::LookWindow, Sub::LookContent, Sub::LookTypes]),
-    (Page::Dock, &[Sub::DockGeneral, Sub::DockLeft, Sub::DockMiddle, Sub::DockRight]),
 ];
 
 /// The subs an old page gives rows to.
@@ -504,18 +517,6 @@ fn build_page(page: Page, p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyEle
     match page {
         Page::General => general(p, s, cx),
         Page::Appearance => appearance(p, s, cx),
-        Page::Dock => {
-            let size = crate::dock::size_slider::control(p, s, cx);
-            let side = crate::dock::side_card::card(p, s, cx);
-            let opacity = crate::dock_page::opacity_slider(p, s, cx);
-            // a part of the dock that could not start tells the page so (a look in the background; not while the search builds pages)
-            if !collecting() {
-                crate::dock::parts_status::poll(cx);
-            }
-            // (the weather-from-position card is part of the page, directly under the weather city's row: `dock_page::page`)
-            crate::dock_page::page(p, s, Some(size), Some(side), Some(opacity))
-        }
-        Page::Desktop => crate::desktop_page::page(p, s),
         Page::Layout => layout(p, s, cx),
         Page::Files => files(p, s, cx),
         Page::FileTypes => crate::open_rules_page::page(p, s),
@@ -546,7 +547,6 @@ pub fn page_from_arg(name: &str) -> Page {
     match name {
         "general" => Page::General,
         "appearance" => Page::Appearance,
-        "dock" => Page::Dock,
         "filetypes" => Page::FileTypes,
         "hypersearch" => Page::Search,
         "advanced" => Page::Advanced,
@@ -1609,53 +1609,6 @@ fn quick_search_cards(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement
     ]
 }
 
-/// The shell switch off: Explorer is the shell again from the next sign-in.
-fn shell_off(guard: &std::path::Path) {
-    if let Err(e) = rf_win::shell_switch::set(guard, false) {
-        log::warn!("shell switch off: {e}");
-    }
-    // the user's own bare-desktop colour back in the registry (see rf-win's `desktop_colour`)
-    if let Some(dir) = crate::settings::app_dir() {
-        std::thread::spawn(move || rf_win::desktop_colour::give_back(&dir));
-    }
-}
-
-/// Warning appended to the shell-mode confirmation when `ShellAppRuntime.exe` is missing (Windows 10).
-fn shell_prompt_body(has_runtime: bool) -> String {
-    let mut body = t!("Bir sonraki oturum açışında Explorer başlamaz; masaüstü, görev çubuğu ve Başlat rustyfiles'tan gelir. Deneysel: bazı Windows parçaları (bildirimler, bazı uygulamaların açılışı) eksik kalabilir. Geri dönmek için bu anahtarı kapatıp oturumu yeniden açın; oturum açarken Shift basılı tutmak da o seferlik Explorer'ı açar.").to_string();
-    if !has_runtime {
-        body.push_str("\n\n");
-        body.push_str(t!("Uyarı: Bu Windows sürümünde ShellAppRuntime.exe yok (ör. Windows 10). Explorer olmadan Windows Ayarları, Store / UWP uygulamaları ve bazı Aç / Kaydet pencereleri çalışmaz ya da donabilir; \"Explorer'ın yerine, Dock'la\" modunu kullanmanız önerilir."));
-    }
-    body
-}
-
-/// The shell switch on, asked once more first (it changes what Windows starts at the next sign-in); `then` runs after a "yes".
-fn ask_shell_on(guard: std::path::PathBuf, window: &mut Window, cx: &mut App, then: impl FnOnce(&mut App) + 'static) {
-    let rx = crate::prompt::pick_rich(
-        t!("rustyfiles Windows kabuğu olsun mu?"),
-        shell_prompt_body(rf_win::shell_switch::has_shell_app_runtime()),
-        None,
-        vec![(t!("Evet, aç").into(), crate::prompt::Kind::Primary), (t!("İptal").into(), crate::prompt::Kind::Normal)],
-        window,
-        cx,
-    );
-    cx.spawn(async move |cx| {
-        if rx.await == Ok(0) {
-            if let Err(e) = rf_win::shell_switch::set(&guard, true) {
-                log::warn!("shell switch on: {e}");
-            }
-            cx.update(|cx| {
-                // the Dock is the shell then: its switch goes on with this one (issue 1085)
-                crate::dock_page::switch_on_for_shell(cx);
-                then(cx);
-                cx.refresh_windows()
-            });
-        }
-    })
-    .detach();
-}
-
 /// Where a folder opened from outside goes (`launch_in_new_window`), under "How rustyfiles runs" at the top of General. It was a switch
 /// in the Tabs part ("Open folders from other programs in a new window") that people asking on Discord and GitHub could not find.
 fn launch_window_card(p: &Palette, s: &Settings) -> AnyElement {
@@ -1680,29 +1633,19 @@ fn run_mode_name(m: crate::run_mode::Mode) -> &'static str {
     match m {
         Mode::Beside => t!("Explorer'ın yanında"),
         Mode::Instead => t!("Explorer'ın yerine"),
-        Mode::WithDock => t!("Explorer'ın yerine, Dock'la"),
-        Mode::Shell => t!("Windows kabuğu (deneysel)"),
     }
 }
 
-/// "How rustyfiles runs" (`run_mode`): the four set-ups people use as one choice at the top of General. Picking one sets the
+/// "How rustyfiles runs" (`run_mode`): the two set-ups people use as one choice at the top of General. Picking one sets the
 /// switches below together; they stay for fine control, and the card says "Custom" when they make no mode.
 fn run_mode_card(p: &Palette, s: &Settings) -> AnyElement {
     use crate::run_mode::{Facts, Mode};
-    let guard = std::env::current_exe().ok().and_then(|e| rf_win::shell_switch::guard_next_to(&e)).filter(|_| !rf_win::package::is_packaged());
-    let facts: Facts = crate::run_mode::facts(
-        s,
-        crate::DEFAULT_FM.load(std::sync::atomic::Ordering::Relaxed),
-        rf_win::dialogs::starts_with_windows(),
-        guard.as_ref().map(|g| rf_win::shell_switch::is_on(g)),
-    );
+    let facts: Facts = crate::run_mode::facts(s, crate::DEFAULT_FM.load(std::sync::atomic::Ordering::Relaxed), rf_win::dialogs::starts_with_windows());
     let now = crate::run_mode::mode_of(&facts);
     let desc = match now {
         Some(Mode::Beside) => t!("rustyfiles bir uygulama gibi açılır; klasörler, Win+E ve Windows'un görev çubuğu Explorer'da kalır."),
         Some(Mode::Instead) => t!("Klasörler ve Win+E rustyfiles'ta açılır; Windows'un görev çubuğu ve masaüstü kalır. rustyfiles Windows'la başlar ve arka planda bekler."),
-        Some(Mode::WithDock) => t!("Klasörler ve Win+E rustyfiles'ta açılır; Windows'un görev çubuğu yerine rustyfiles'ın Dock'u, Başlat'ı ve masaüstü gelir. Explorer arkada çalışmaya devam eder."),
-        Some(Mode::Shell) => t!("Oturum açınca Explorer hiç başlamaz; masaüstü, Dock, Başlat ve klasörler rustyfiles'tan gelir."),
-        None => t!("Anahtarlarınız (Başlangıç ve Dock ve kabuk sayfalarında) bu modlardan birine uymuyor. Bir mod seçmek onları birlikte değiştirir."),
+        None => t!("Anahtarlarınız (Başlangıç sayfasında) bu modlardan birine uymuyor. Bir mod seçmek onları birlikte değiştirir."),
     };
     // one box per mode, side by side (wrapping on a narrow window); "Custom" is a box of its own, shown only while the switches make
     // no mode: it says where the window stands and is not something to pick
@@ -1730,21 +1673,18 @@ fn run_mode_card(p: &Palette, s: &Settings) -> AnyElement {
             )
     };
     let mut tiles: Vec<AnyElement> = Vec::new();
-    for m in Mode::ALL.into_iter().filter(|m| *m != Mode::Shell || guard.is_some()) {
+    for m in Mode::ALL {
         let (id, icon, line) = match m {
             Mode::Beside => ("run-mode-beside", L::AppWindow, t!("Yalnızca uygulama")),
             Mode::Instead => ("run-mode-instead", L::FolderOpen, t!("Klasörler ve Win+E rustyfiles'ta")),
-            Mode::WithDock => ("run-mode-dock", L::PanelBottom, t!("Ayrıca Dock, Başlat ve masaüstü")),
-            Mode::Shell => ("run-mode-shell", L::Monitor, t!("Explorer hiç başlamaz")),
         };
         let selected = now == Some(m);
-        let guard = guard.clone();
         tiles.push(
             tile(id, icon, run_mode_name(m), line, selected)
                 .when(!selected, |d| d.cursor_pointer().hover(move |st| st.bg(pp.accent.opacity(0.06))))
-                .on_click(move |_, window, cx| {
+                .on_click(move |_, _window, cx| {
                     if !selected {
-                        choose_run_mode(m, facts, guard.clone(), window, cx);
+                        choose_run_mode(m, facts, cx);
                     }
                 })
                 .into_any_element(),
@@ -1755,54 +1695,34 @@ fn run_mode_card(p: &Palette, s: &Settings) -> AnyElement {
     }
     shell(p)
         .child(card_body(p, L::AppWindow, t!("rustyfiles nasıl çalışsın").into(), Some(desc.into()), None))
-        // (equal columns, so the boxes line up: two of them a row for the four modes, three when "Custom" is a fifth)
-        .child(div().grid().grid_cols(if tiles.len() > 4 { 3 } else { 2 }).gap_2().px_4().pb_4().children(tiles))
+        // (equal columns, so the boxes line up: two of them a row, "Custom" a third)
+        .child(div().grid().grid_cols(if tiles.len() > 2 { 3 } else { 2 }).gap_2().px_4().pb_4().children(tiles))
         .into_any_element()
 }
 
-/// Sets what a mode of [`run_mode_card`] changes: the plain settings at once, what lives in Windows' registry off this thread, the
-/// shell switch through its own question.
-fn choose_run_mode(to: crate::run_mode::Mode, now: crate::run_mode::Facts, guard: Option<std::path::PathBuf>, window: &mut Window, cx: &mut App) {
-    let running_as_shell = rf_win::shellhost::mode::detect() == rf_win::shellhost::ShellMode::Shell;
-    let plan = crate::run_mode::plan(to, &now, running_as_shell);
-    let apply = move |cx: &mut App| {
-        settings::update(cx, |s| crate::run_mode::apply_settings(s, &plan));
-        let (fm, start) = (plan.default_fm, plan.start_with_windows);
-        if let (true, Ok(exe)) = (fm.is_some() || start.is_some(), std::env::current_exe().map(|e| rf_win::package::launch_path(&e))) {
-            std::thread::spawn(move || {
-                if let Some(on) = fm {
-                    let classes = rf_win::default_fm::CLASSES;
-                    let r = if on { rf_win::default_fm::enable(&exe.display().to_string(), classes) } else { rf_win::default_fm::disable(classes) };
-                    if let Err(e) = r {
-                        log::warn!("run mode, default file manager: {e:#}");
-                    }
-                    crate::DEFAULT_FM.store(rf_win::default_fm::is_enabled(classes), std::sync::atomic::Ordering::Relaxed);
+/// Sets what a mode of [`run_mode_card`] changes: the plain settings at once, what lives in Windows' registry off this thread.
+fn choose_run_mode(to: crate::run_mode::Mode, now: crate::run_mode::Facts, cx: &mut App) {
+    let plan = crate::run_mode::plan(to, &now);
+    settings::update(cx, |s| crate::run_mode::apply_settings(s, &plan));
+    let (fm, start) = (plan.default_fm, plan.start_with_windows);
+    if let (true, Ok(exe)) = (fm.is_some() || start.is_some(), std::env::current_exe().map(|e| rf_win::package::launch_path(&e))) {
+        std::thread::spawn(move || {
+            if let Some(on) = fm {
+                let classes = rf_win::default_fm::CLASSES;
+                let r = if on { rf_win::default_fm::enable(&exe.display().to_string(), classes) } else { rf_win::default_fm::disable(classes) };
+                if let Err(e) = r {
+                    log::warn!("run mode, default file manager: {e:#}");
                 }
-                if let Some(on) = start
-                    && let Err(e) = rf_win::dialogs::set_start_with_windows(&exe, on)
-                {
-                    log::warn!("run mode, start with Windows: {e}");
-                }
-            });
-        }
-        cx.refresh_windows();
-    };
-    match (plan.shell, guard) {
-        (Some(true), Some(g)) => ask_shell_on(g, window, cx, apply),
-        (Some(false), Some(g)) => {
-            shell_off(&g);
-            apply(cx);
-        }
-        _ => apply(cx),
+                crate::DEFAULT_FM.store(rf_win::default_fm::is_enabled(classes), std::sync::atomic::Ordering::Relaxed);
+            }
+            if let Some(on) = start
+                && let Err(e) = rf_win::dialogs::set_start_with_windows(&exe, on)
+            {
+                log::warn!("run mode, start with Windows: {e}");
+            }
+        });
     }
-    if plan.dock_kept_for_now {
-        crate::prompt::notice(
-            t!("rustyfiles nasıl çalışsın"),
-            t!("Bir sonraki oturum açışında Explorer geri gelir. O zamana kadar Dock açık kalır, çünkü şu an Explorer çalışmıyor ve Dock olmadan görev çubuğu olmazdı; sonra Dock ve kabuk sayfasından kapatabilirsiniz.").to_string(),
-            window,
-            cx,
-        );
-    }
+    cx.refresh_windows();
 }
 
 fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
@@ -2932,43 +2852,6 @@ pub(crate) fn slider_for(spec: SliderSpec, p: &Palette, value: u8, focus: FocusH
         }
     })
     .into_any_element()
-}
-
-/// A non-interactive visual-only slider (same track & thumb as [`slider_for`], dimmed and frozen so it cannot be dragged or focused).
-pub(crate) fn slider_frozen(p: &Palette, value: u8, max: u8) -> AnyElement {
-    let frac = if max == 0 { 0.0 } else { (value.min(max) as f32) / (max as f32) };
-    div()
-        .relative()
-        .w(px(SLIDER_W))
-        .h(px(24.))
-        .flex_shrink_0()
-        .opacity(0.42)
-        .child(
-            div()
-                .absolute()
-                .left(px(THUMB / 2.0))
-                .right(px(THUMB / 2.0))
-                .top(px(10.))
-                .h(px(4.))
-                .rounded_full()
-                .bg(p.pressed)
-                .child(div().h_full().rounded_full().bg(p.text_secondary).w(relative(frac))),
-        )
-        .child(
-            div().absolute().top(px(3.)).left_0().right(px(THUMB)).h(px(THUMB)).child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left(relative(frac))
-                    .size(px(THUMB))
-                    .rounded_full()
-                    .bg(p.card_bg)
-                    .border_1()
-                    .border_color(p.border)
-                    .child(div().m(px(4.)).size(px(8.)).rounded_full().bg(p.text_secondary)),
-            ),
-        )
-        .into_any_element()
 }
 
 /// Whether the slider `id` is the one being dragged right now (for the lens thumb). A flag left by a drag that ended without its mouse-up
@@ -5675,7 +5558,6 @@ mod ext_tests {
     /// The Dock's "Dock settings" opened DirectLook's page while rustyfiles ran: the page's name has to reach the running copy.
     #[test]
     fn a_settings_page_is_known_by_its_argument() {
-        assert_eq!(super::page_from_arg("dock"), super::Page::Dock);
         assert_eq!(super::page_from_arg("addons"), super::Page::Addons);
         assert_eq!(super::page_from_arg(""), super::Page::Look);
     }
@@ -5964,29 +5846,7 @@ fn advanced(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         }
         out.push(row.into_any_element());
     }
-    // rustyfiles as the Windows shell from the next sign-in (experimental): the per-user Winlogon Shell value names the guard, which
-    // gives Explorer back on its own when the shell cannot run (rf_win::shell_switch). Only an installed copy has the guard.
     part_at(out.len(), Sub::Integration);
-    // (not in the Store edition: Winlogon would have to start the guard from the package's folder, which changes with every Store
-    // update, and a sign-in whose shell is gone falls back to Explorer only through that same guard)
-    if let Some(guard) = std::env::current_exe().ok().and_then(|e| rf_win::shell_switch::guard_next_to(&e)).filter(|_| !rf_win::package::is_packaged()) {
-        let on = rf_win::shell_switch::is_on(&guard);
-        out.push(card(
-            p,
-            L::Monitor,
-            t!("Windows kabuğu olarak rustyfiles (deneysel)"),
-            Some(t!("Bir sonraki oturum açışından itibaren Explorer yerine rustyfiles'ın masaüstü, dock'u ve Başlat'ı açılır. Kapatıp oturumu yeniden açınca Explorer geri gelir. Bir sorun olursa ya da oturum açarken Shift basılı tutulursa Explorer kendiliğinden açılır.")),
-            switch("shell-switch", p, on, move |window, cx| {
-                let guard = guard.clone();
-                if on {
-                    shell_off(&guard);
-                    window.refresh();
-                    return;
-                }
-                ask_shell_on(guard, window, cx, |_| {});
-            }),
-        ));
-    }
     // another program is the folder handler for this user (Discord, 2026-11-29: File Pilot's leftover entry, its program gone, made
     // every folder answer "Application not found", and it also wins over the switch above): said, with a way to take its place
     if let Some(other) = rf_win::default_fm::other_folder_handler(rf_win::default_fm::CLASSES) {
@@ -6907,7 +6767,7 @@ fn index_exclusions(p: &Palette, s: &Settings) -> AnyElement {
 #[cfg(test)]
 mod search_tests {
     use super::{COLLECT, COLLECT_AT, Found, matching};
-    use crate::settings_nav::{Cat, Sub};
+    use crate::settings_nav::Sub;
     use crate::settings::Settings;
     use crate::theme::Palette;
 
@@ -6979,28 +6839,6 @@ mod search_tests {
         crate::i18n::set(crate::i18n::Lang::Tr);
     }
 
-    /// Builds the Dock page the way the search does (the builders note their texts) and returns what was noted.
-    fn noted_on_the_dock_page(s: &Settings, p: &Palette) -> Vec<Found> {
-        COLLECT.with(|c| *c.borrow_mut() = Some(Vec::new()));
-        COLLECT_AT.with(|a| a.set((Sub::DockGeneral, None)));
-        let _ = crate::dock_page::page(p, s, None, None, None);
-        COLLECT.with(|c| c.borrow_mut().take()).unwrap_or_default()
-    }
-
-    #[test]
-    fn the_weather_from_position_card_stands_directly_after_the_weather_city_row() {
-        crate::dock_page::while_turkish(|| {
-            let p = Palette::light();
-            let s = Settings { dock_enabled: true, ..Default::default() };
-            let titles: Vec<String> = noted_on_the_dock_page(&s, &p).into_iter().map(|f| f.title).collect();
-            let city = titles.iter().position(|t| t == "Hava durumu şehri").expect("the city row");
-            assert_eq!(titles.get(city + 1).map(String::as_str), Some("Konumumu kullan"), "{titles:?}");
-            // and it is in the left island's section, not after the last one: the next row after it is the middle island's first
-            assert!(city + 2 < titles.len(), "the page goes on after the card: {titles:?}");
-            assert_eq!(titles.iter().filter(|t| *t == "Konumumu kullan").count(), 1);
-        });
-    }
-
     /// Issue 2186: the shortcut editor's rows are made by hand, not by the card builders, so the search index never held
     /// them. Every command is found by its name and by its keys, and opens the keyboard page.
     #[test]
@@ -7016,146 +6854,6 @@ mod search_tests {
         assert!(all.iter().all(|f| f.sub == Sub::Shortcuts), "every row is on the keyboard page");
     }
 
-    #[test]
-    fn the_dock_page_follows_the_look_page_and_the_search_finds_every_dock_setting_on_it() {
-        crate::dock_page::while_turkish(|| {
-            assert_eq!(crate::settings_nav::cat_of(Sub::DockGeneral), Cat::Shell, "the Dock is in Dock and shell");
-            for p in [Palette::light(), Palette::dark()] {
-                // dock off (the dimmed rows) and on (the live ones): the same texts are noted either way
-                for dock_enabled in [false, true] {
-                    let s = Settings { dock_enabled, ..Default::default() };
-                    let noted = noted_on_the_dock_page(&s, &p);
-                    let entries = crate::dock_page::entries();
-                    // (the weather-from-position card stands right after the weather city's row, inside the page, and notes its texts too)
-                    // (and the card of the right island's own buttons, at the end of the right island's section: one more)
-                    // (and the card of what our control centre shows, right under that switch: one more)
-                    let extra = crate::dock::weather_card::cards(&p, &s).len() + 2;
-                    assert_eq!(noted.len(), entries.len() + extra, "one card per entry, none dropped and none twice");
-                    assert_eq!(noted.last().map(|f| f.title.as_str()), Some("Durum simgeleri"), "the buttons' card closes the page");
-                    for e in &entries {
-                        // searched by its own title, and by a word of its description, it is found and opens the Dock page
-                        let hits = matching(noted.clone(), e.title);
-                        // (on its island's own sub-page: the Dock's settings are split by island)
-                        assert!(hits.iter().any(|f| f.title == e.title && f.sub == e.section.sub()), "{} is not found by its title on its island's page", e.field);
-                        if let Some(d) = e.desc {
-                            let word = d.split_whitespace().find(|w| w.chars().count() > 6).unwrap_or(d);
-                            assert!(matching(noted.clone(), word).iter().any(|f| f.title == e.title), "{} is not found by `{word}`", e.field);
-                        }
-                    }
-                    assert!(noted.iter().all(|f| matches!(f.sub, Sub::DockGeneral | Sub::DockLeft | Sub::DockMiddle | Sub::DockRight)));
-                }
-            }
-        });
-    }
-}
-
-#[cfg(test)]
-mod desktop_page_tests {
-    use super::{COLLECT, COLLECT_AT, Found, PAGES, Page, experimental, matching, page_title};
-    use crate::settings_nav::{Cat, Sub};
-    use crate::settings::Settings;
-    use crate::theme::Palette;
-
-    fn noted_on_the_desktop_page(s: &Settings, p: &Palette) -> Vec<Found> {
-        COLLECT.with(|c| *c.borrow_mut() = Some(Vec::new()));
-        COLLECT_AT.with(|a| a.set((Sub::Desktop, None)));
-        let _ = crate::desktop_page::page(p, s);
-        COLLECT.with(|c| c.borrow_mut().take()).unwrap_or_default()
-    }
-
-    #[test]
-    fn the_desktop_page_follows_the_dock_page_and_the_search_finds_every_desktop_setting_on_it() {
-        crate::dock_page::while_turkish(|| {
-            assert_eq!(crate::settings_nav::cat_of(Sub::Desktop), Cat::Shell, "the desktop is in Dock and shell, beside the Dock");
-            for p in [Palette::light(), Palette::dark()] {
-                for dock_enabled in [false, true] {
-                    let s = Settings { dock_enabled, ..Default::default() };
-                    let noted = noted_on_the_desktop_page(&s, &p);
-                    let entries = crate::desktop_page::entries();
-                    assert_eq!(noted.len(), entries.len(), "one card per entry, none dropped and none twice");
-                    for e in &entries {
-                        let hits = matching(noted.clone(), e.title);
-                        assert!(hits.iter().any(|f| f.title == e.title && f.sub == Sub::Desktop), "{} is not found by its title", e.field);
-                    }
-                }
-            }
-        });
-    }
-
-    #[test]
-    fn the_experimental_pages_are_marked_and_the_mark_is_not_part_of_their_names() {
-        crate::dock_page::while_turkish(|| {
-            let exp: Vec<Page> = PAGES.iter().map(|x| x.0).filter(|p| experimental(*p)).collect();
-            assert_eq!(exp, [Page::Ferry], "exactly these (the Dock and the desktop are no longer experimental)");
-            for (page, _, name) in PAGES {
-                let title = page_title(page, name);
-                if experimental(page) {
-                    assert!(title.starts_with(name) && title.ends_with("(deneysel)"), "{title}");
-                    assert!(!name.contains("eney"), "the name in the list stays plain so the search and the translation find it: {name}");
-                } else {
-                    assert_eq!(title, name, "a page that is not experimental is not marked");
-                }
-            }
-            // the mark and the title word have their English pair
-            let en: std::collections::HashSet<&str> = crate::i18n_en::EN.iter().map(|(k, _)| *k).collect();
-            assert!(en.contains("Deneysel") && en.contains("deneysel"));
-            assert!(en.contains("Masaüstü"));
-        });
-    }
-
-    /// The text of the function that starts with `signature`, from its opening brace to the matching closing one (string literals are
-    /// skipped, so a brace inside a text does not count). The page's own braces end it, not a marker comment that may be moved.
-    fn fn_body<'a>(src: &'a str, signature: &str) -> &'a str {
-        let start = src.find(signature).unwrap_or_else(|| panic!("{signature} is not in the file any more"));
-        let open = start + src[start..].find('{').expect("a body");
-        let (mut depth, mut in_str, mut esc) = (0usize, false, false);
-        for (i, c) in src[open..].char_indices() {
-            if in_str {
-                match (esc, c) {
-                    (true, _) => esc = false,
-                    (false, '\\') => esc = true,
-                    (false, '"') => in_str = false,
-                    _ => {}
-                }
-                continue;
-            }
-            match c {
-                '"' => in_str = true,
-                '{' => depth += 1,
-                '}' => {
-                    depth -= 1;
-                    if depth == 0 {
-                        return &src[open..open + i + 1];
-                    }
-                }
-                _ => {}
-            }
-        }
-        panic!("{signature} has no closing brace");
-    }
-
-    #[test]
-    fn the_body_finder_stops_at_the_functions_own_closing_brace() {
-        let src = "fn a() { let s = \"}{\"; if x { y } }
-fn b() { z }";
-        assert_eq!(fn_body(src, "fn a("), "{ let s = \"}{\"; if x { y } }");
-        assert_eq!(fn_body(src, "fn b("), "{ z }");
-    }
-
-    #[test]
-    fn nothing_of_the_dock_or_the_desktop_is_on_the_developer_or_advanced_page() {
-        // the pages' builders live in this file: their source must not read or write a dock_*, shell_* (but shell_submenu) or desktop_* field
-        let src = include_str!("settings_view.rs");
-        let dev = fn_body(src, "fn dev(p: &Palette");
-        let adv = fn_body(src, "fn advanced(p: &Palette");
-        // (a finder that found the wrong text would let anything through: both pages are long and are made of rows)
-        assert!(dev.len() > 300 && adv.len() > 300, "{} {}", dev.len(), adv.len());
-        for (name, body) in [("dev", dev), ("advanced", adv)] {
-            for needle in [".dock_", ".shell_desktop", ".shell_win", ".shell_own", ".shell_tray", ".shell_hide", ".desktop_"] {
-                assert!(!body.contains(needle), "{name} page still touches {needle}");
-            }
-        }
-    }
 }
 
 #[cfg(test)]
@@ -7434,7 +7132,6 @@ mod placement_tests {
         use super::{PAGES, Page, sources_of};
         use crate::settings_nav::SUBS;
         let view = include_str!("settings_view.rs");
-        let dock = include_str!("dock_page.rs");
         let name = |sub: crate::settings_nav::Sub| format!("{sub:?}");
         for (func, src, page) in [
             ("general", view, Page::General),
@@ -7448,10 +7145,6 @@ mod placement_tests {
                 assert!(fed.contains(&sub), "fn {func} marks rows for {sub}, which {page:?} does not give rows to: they would never show");
             }
         }
-        for sec in crate::dock_page::Section::ALL {
-            assert!(sources_of(Page::Dock).contains(&sec.sub()), "{sec:?}");
-        }
-        let _ = dock;
         let fed: std::collections::HashSet<_> = PAGES.iter().flat_map(|x| sources_of(x.0)).collect();
         for info in &SUBS {
             assert!(fed.contains(&info.sub), "{:?} gets rows from no page: an empty page in the list", info.sub);
@@ -7505,7 +7198,6 @@ mod placement_tests {
         assert_eq!(on("files", "Hızlı arama dizini").as_deref(), Some("FileSearch"));
         assert_eq!(on("files", "Boyut biçimi").as_deref(), Some("GeneralLanguage"));
         assert_eq!(on("files", "Silmeden önce onay iste").as_deref(), Some("FilesDelete"));
-        assert_eq!(on("advanced", "Windows kabuğu olarak rustyfiles (deneysel)").as_deref(), Some("Integration"));
         assert_eq!(on("advanced", "Kopyaları doğrula").as_deref(), Some("FilesCopy"));
         assert_eq!(on("advanced", "Günlük dosyası").as_deref(), Some("Diagnostics"));
         assert_eq!(on("advanced", "Ayarları dışa aktar").as_deref(), Some("GeneralBackup"));
@@ -7513,13 +7205,5 @@ mod placement_tests {
         assert_eq!(on("look", "Her zaman üstte"), None, "a window setting stays on DirectLook › Pencere");
         assert_eq!(on("look", "Videoları döngüde oynat").as_deref(), Some("LookContent"));
         assert_eq!(on("look", "Önizlenecek uzantılar").as_deref(), Some("LookTypes"));
-    }
-
-    #[test]
-    fn shell_prompt_warns_when_shell_app_runtime_is_missing() {
-        let with_rt = super::shell_prompt_body(true);
-        let without_rt = super::shell_prompt_body(false);
-        assert!(!with_rt.contains("ShellAppRuntime.exe"));
-        assert!(without_rt.contains("ShellAppRuntime.exe"));
     }
 }

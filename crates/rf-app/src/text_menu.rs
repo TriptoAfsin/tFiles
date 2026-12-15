@@ -39,10 +39,6 @@ fn show_mode<M: InputModeKind>(state: &Entity<InputBaseState<M>>, window: &mut W
     show_at_mode(state, window.mouse_position(), window, cx);
 }
 
-pub(crate) fn show_at(state: &Entity<InputState>, at: Point<Pixels>, window: &mut Window, cx: &mut App) {
-    show_at_mode(state, at, window, cx);
-}
-
 fn show_at_mode<M: InputModeKind>(state: &Entity<InputBaseState<M>>, at: Point<Pixels>, window: &mut Window, cx: &mut App) {
     let (editable, masked, selected) = {
         let s = state.read(cx);

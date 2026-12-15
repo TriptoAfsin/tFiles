@@ -35,6 +35,7 @@
 //! | `notice.rs` | "Panoya kopyalandı" and Kaydet, in the dock's tone |
 
 mod finish;
+mod look;
 mod notice;
 mod overlay;
 pub mod plan;
@@ -128,15 +129,6 @@ pub fn run_standalone(cx: &mut App) {
     ended(cx);
 }
 
-/// Starts a snip after `wait` (the control centre's button: its panel is put away first, so that it is not in the picture).
-pub fn start_after(wait: Duration, cx: &mut App) {
-    cx.spawn(async move |cx| {
-        cx.background_executor().timer(wait).await;
-        cx.update(start);
-    })
-    .detach();
-}
-
 /// Starts a snip: the screen is captured on a thread, then the overlay opens. An overlay that is already up is closed and the snip
 /// begins again; nothing is done while a picture is being taken or a copy is being made.
 pub fn start(cx: &mut App) {
@@ -216,7 +208,7 @@ fn display_of(m: &Monitor, infos: &[MonitorInfo], cx: &App) -> Option<DisplayId>
         .into_iter()
         .find(|d| {
             let b = d.bounds();
-            crate::shell::cover::is_same_display((f32::from(b.origin.x), f32::from(b.origin.y), f32::from(b.size.width), f32::from(b.size.height)), info)
+            is_same_display((f32::from(b.origin.x), f32::from(b.origin.y), f32::from(b.size.width), f32::from(b.size.height)), info)
         })
         .map(|d| d.id())
 }
@@ -260,7 +252,7 @@ fn begin(captured: Captured, cx: &mut App) {
     let mut overlays = Vec::new();
     let mut placed: Vec<(isize, Rect)> = Vec::new();
     for (i, m) in monitors.iter().enumerate() {
-        let (x, y, w, h) = crate::shell::cover::logical_bounds(m.rect, m.scale);
+        let (x, y, w, h) = logical_bounds(m.rect, m.scale);
         let opts = hidden_popup(x, y, w, h, display_of(m, &infos, cx), WindowBackgroundAppearance::Opaque);
         let (st, image) = (state.clone(), sources[i].image.clone());
         match cx.open_window(opts, move |_, cx| cx.new(|cx| OverlayView::new(i, st, image, cx))) {
@@ -280,7 +272,7 @@ fn begin(captured: Captured, cx: &mut App) {
     drop(sources);
 
     let bar = plan::toolbar_rect(&monitors[on]);
-    let (bx, by, bw, bh) = crate::shell::cover::logical_bounds(bar, monitors[on].scale);
+    let (bx, by, bw, bh) = logical_bounds(bar, monitors[on].scale);
     let toolbar_hwnd_and_handle = {
         let opts = hidden_popup(bx, by, bw, bh, display_of(&monitors[on], &infos, cx), WindowBackgroundAppearance::Transparent);
         let st = state.clone();
@@ -442,7 +434,7 @@ fn open_notice(made: finish::Made, on: usize, monitors: &[Monitor], cx: &mut App
     let infos = rf_win::desktop::monitors::list();
     let work = infos.iter().find(|i| i.rect == m.rect).map_or(m.rect, |i| i.work);
     let rect = plan::notice_rect(m, &work);
-    let (x, y, w, h) = crate::shell::cover::logical_bounds(rect, m.scale);
+    let (x, y, w, h) = logical_bounds(rect, m.scale);
     let opts = hidden_popup(x, y, w, h, display_of(m, &infos, cx), WindowBackgroundAppearance::Transparent);
     let handle = match cx.open_window(opts, move |window, cx| cx.new(|cx| NoticeView::new(made, window, cx))) {
         Ok(h) => h,
@@ -496,6 +488,19 @@ pub fn settings_cards(p: &crate::theme::Palette, s: &Settings) -> Vec<AnyElement
             crate::settings_view::sw("snip-autosave", p, s.snip_autosave, |s, v| s.snip_autosave = v),
         ),
     ]
+}
+
+/// A window's bounds in the toolkit's terms: logical pixels of the monitor it is on (physical / scale).
+fn logical_bounds(rect: rf_core::desktop::geom::Rect, scale: f32) -> (f32, f32, f32, f32) {
+    let s = if scale.is_finite() && scale > 0.0 { scale } else { 1.0 };
+    (rect.left as f32 / s, rect.top as f32 / s, rect.width() as f32 / s, rect.height() as f32 / s)
+}
+
+/// Whether a display the toolkit reports (its bounds in logical pixels of its own scale) is the monitor `m`.
+fn is_same_display(logical: (f32, f32, f32, f32), m: &rf_win::desktop::monitors::MonitorInfo) -> bool {
+    let s = m.dpi as f32 / 96.0;
+    let (x, y, w, h) = logical_bounds(m.rect, s);
+    (logical.0 - x).abs() < 1.5 && (logical.1 - y).abs() < 1.5 && (logical.2 - w).abs() < 1.5 && (logical.3 - h).abs() < 1.5
 }
 
 #[cfg(test)]

@@ -39,12 +39,8 @@ pub fn run() -> i32 {
 pub static MAIN_OWNER: AtomicBool = AtomicBool::new(false);
 
 /// Whether this process owns the helper, for these settings.
-fn owner(s: &Settings) -> bool {
-    if crate::background::DOCK_PROCESS.load(Ordering::Relaxed) {
-        // (the shell's own Dock runs with its switch on whatever the file says: dock::parts::hold_on_as_shell)
-        return s.dock_enabled || std::env::var_os(rf_win::shellhost::ready::VAR).is_some();
-    }
-    MAIN_OWNER.load(Ordering::Relaxed) && !s.dock_enabled
+fn owner(_s: &Settings) -> bool {
+    MAIN_OWNER.load(Ordering::Relaxed)
 }
 
 /// The settings of the helper, from rustyfiles' settings (clamped to what the helper takes).

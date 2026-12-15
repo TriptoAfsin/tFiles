@@ -12,8 +12,7 @@ use gpui_kit::*;
 use rf_win::snip::model::Mode;
 
 use super::State;
-use crate::dock::look::Palette;
-use crate::dock::panel_parts::Look;
+use super::look::{Look, Palette};
 use crate::glass_watch::{self, PopupGlass};
 use crate::t;
 
@@ -42,12 +41,9 @@ impl ToolbarView {
         if self.popup.is_some() || self.hwnd == 0 {
             return;
         }
-        // (the Dock panels' way: with the Dock's "Solid background" there is no glass and no capture exclusion either; with glass
-        // the window stays out of capture, or the glass would show a bent copy of this very window behind it; issue 2349)
-        if !crate::dock::look::plain() {
-            crate::glass::keep_out_of_capture(self.hwnd);
-        }
-        self.popup = Some(PopupGlass::start_dock_panel(self.hwnd, self.dark));
+        // (with glass the window stays out of capture, or the glass would show a bent copy of this very window behind it; issue 2349)
+        crate::glass::keep_out_of_capture(self.hwnd);
+        self.popup = Some(PopupGlass::start_panel(self.hwnd, self.dark));
         self._watch = Some(glass_watch::watch(cx, |t: &mut ToolbarView| t.popup.as_mut()));
     }
 
@@ -70,7 +66,7 @@ impl ToolbarView {
 impl Render for ToolbarView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let look = Look::of(Palette { mix: if self.dark { 0.0 } else { 1.0 } });
-        let fill = glass_watch::dock_panel_fill(self.dark, self.popup.as_ref().is_none_or(|g| g.fallback()));
+        let fill = glass_watch::panel_fill(self.dark, self.popup.as_ref().is_none_or(|g| g.fallback()));
         let current = self.state.read(cx).model.mode();
         let (hover, pressed) = (look.pal.hover_fill().hsla(), look.pal.pressed_fill().hsla());
         let mut bar = h_flex().id("snip-toolbar").size_full().bg(fill).px(px(8.)).gap(px(4.)).items_center().text_color(look.pal.text().hsla()).text_size(px(13.));
@@ -120,6 +116,6 @@ mod tests {
         let m = modes();
         assert_eq!(m.map(|(mode, ..)| mode), [Mode::Region, Mode::Window, Mode::Screen]);
         assert_eq!(Mode::default(), Mode::Region);
-        crate::dock_page::while_turkish(|| assert_eq!(modes().map(|(.., label)| label), ["Bölge", "Pencere", "Tam ekran"]));
+        crate::settings_view::while_turkish(|| assert_eq!(modes().map(|(.., label)| label), ["Bölge", "Pencere", "Tam ekran"]));
     }
 }

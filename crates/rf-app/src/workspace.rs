@@ -312,7 +312,6 @@ fn show_tab_drag_popup(
     cx: &mut App,
 ) {
     let TabDrag { title, location: loc, icon, windows_home, pinned, pill, .. } = drag;
-    let perf_mode = cx.global::<crate::settings::Settings>().dock_performance;
     if cx.try_global::<TabDragPopupHost>().is_none() {
         cx.set_global(TabDragPopupHost::default());
     }
@@ -326,7 +325,7 @@ fn show_tab_drag_popup(
         h.shown = false;
         h.cursor_offset = cursor_offset;
         h.pill = pill;
-        h.perf_mode = perf_mode;
+        h.perf_mode = false;
         h.last_cursor = None;
         h.last_move = None;
         h.generation
@@ -1536,13 +1535,8 @@ pub fn route_ipc(msg: String, cx: &mut App) {
 /// [`route_ipc`], saying whether the request is taken care of: false only when it needed a window and none could be made. The
 /// launch of a second process waits for this answer (see `rf_win::handover`) and shows the folder itself on false.
 pub fn route_ipc_shown(msg: String, cx: &mut App) -> bool {
-    // the dock's "Çıkış" (issue 410)
-    if msg.trim() == crate::search_pipe::QUIT_MSG {
-        cx.defer(crate::background::quit_all);
-        return true;
-    }
-    // the dock's file search asks this app over the pipe (the dock does not hold the name index), and a window-less start greets it
-    if crate::search_pipe::handle_private(&msg, cx.global::<crate::settings::Settings>().name_index) {
+    // a window-less start (the sign-in start) greets the running app: nothing to open
+    if msg.trim() == crate::background::START_MSG {
         return true;
     }
     if let Some(pipe) = msg.strip_prefix(crate::picker::PICK_PREFIX) {
@@ -1592,7 +1586,6 @@ pub fn route_ipc_shown(msg: String, cx: &mut App) -> bool {
         crate::hyperdownload::follow(gid.to_string(), cx);
         return true;
     }
-    crate::shell::desktop::open::mark("main: the line to open a place arrived");
     let (msg, ours) = match msg.strip_prefix(SELECT_TAB_PREFIX) {
         Some(file) => (format!("{SELECT_PREFIX}{file}"), true),
         None => (msg, false),
@@ -1629,7 +1622,6 @@ pub fn route_ipc_shown(msg: String, cx: &mut App) -> bool {
             })
             .is_ok();
         if ok {
-            crate::shell::desktop::open::mark("main: the place is open in a new tab and the window asked to come forward");
             return true;
         }
     }
@@ -1637,7 +1629,6 @@ pub fn route_ipc_shown(msg: String, cx: &mut App) -> bool {
     let start = launch_window_start(&msg, has_browser_window(cx), loc, cx.global::<crate::settings::Settings>());
     // (a new window comes to the front the same way: issue 379)
     let made = crate::open_main_window_in_front_with_start(start, None, cx).is_some();
-    crate::shell::desktop::open::mark("main: a new window was made for the place");
     made
 }
 

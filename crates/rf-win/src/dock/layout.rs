@@ -7,7 +7,13 @@
 //! size factor (`size::unit`). At the default size the factor is 1.0 and the unit is the DPI scale itself, so the numbers below are
 //! the dock the way it always was; the size setting multiplies every length of the dock by passing a different unit, nothing else.
 
-pub use rf_shellguard::tbwork::DockEdge;
+/// The edge a band is taken from.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum DockEdge {
+    #[default]
+    Bottom,
+    Right,
+}
 
 /// A rectangle in device px, `right` and `bottom` exclusive (the same shape as Win32's `RECT`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
