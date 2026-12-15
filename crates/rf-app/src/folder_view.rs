@@ -10172,6 +10172,10 @@ impl FolderView {
                     // one column, so the arrow keys go up and down the rows
                     nav.push(HomeGroup { cols: 1, items: roots });
                     let head = |text: &'static str, w: f32, end: bool| h_flex().w(px(w)).flex_shrink_0().when(end, |d| d.justify_end()).whitespace_nowrap().child(text);
+                    // tFiles: a divider at each column's end, as the Details header has (owner's report, 2026-12-15). It stands in the
+                    // gap between two columns, outside both, so the rows below keep their places.
+                    let divider = p.divider;
+                    let ruled = move |d: Div| d.relative().child(div().absolute().right(px(-6.5)).top(px(7.)).w(px(1.)).h(px(14.)).bg(divider));
                     let header = h_flex()
                         .h(px(28.))
                         .px_2()
@@ -10181,10 +10185,10 @@ impl FolderView {
                         .text_color(p.text_secondary)
                         .border_b_1()
                         .border_color(p.border)
-                        .child(h_flex().w(px(DL_NAME)).min_w_0().child(t!("Ad")))
-                        .child(head(t!("Doluluk"), DL_BAR, false))
-                        .child(head(t!("Toplam boyut"), DL_SIZE, true))
-                        .child(head(t!("Boş alan"), DL_SIZE, true))
+                        .child(ruled(h_flex().w(px(DL_NAME)).min_w_0().child(t!("Ad"))))
+                        .child(ruled(head(t!("Doluluk"), DL_BAR, false)))
+                        .child(ruled(head(t!("Toplam boyut"), DL_SIZE, true)))
+                        .child(ruled(head(t!("Boş alan"), DL_SIZE, true)))
                         .child(head(t!("Dosya sistemi"), DL_FS, false).pl_2());
                     // (as wide as its columns: the header's line stopped nowhere on a wide window)
                     let table_w = DL_NAME + DL_BAR + 2. * DL_SIZE + DL_FS + 24. + 5. * 12. + 16.;
