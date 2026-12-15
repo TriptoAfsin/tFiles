@@ -2228,6 +2228,7 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
                 (crate::settings::MenuStyle::Classic, t!("Klasik").to_string()),
                 (crate::settings::MenuStyle::Nilesoft, t!("Gruplu, türüne göre renkli").to_string()),
                 (crate::settings::MenuStyle::Accent, t!("Gruplu, vurgu renginde").to_string()),
+                (crate::settings::MenuStyle::Mono, t!("Gruplu, beyaz simgeler").to_string()),
             ],
             |s, v| s.menu.style = v,
         ),

@@ -1554,7 +1554,7 @@ impl MenuView {
                         .active(|d| d.bg(p.pressed))
                         .map(|d| if crate::settings::menu_density() >= 3 { d.text_size(compact_text()) } else { d.text_sm() })
                         .text_color(p.text)
-                        .child(div().w(icon_size()).flex_shrink_0().flex().items_center().justify_center().child(lucide_menu_icon(h.icon, self.windows_icons, self.original_icons, None)))
+                        .child(div().w(icon_size()).flex_shrink_0().flex().items_center().justify_center().child(lucide_menu_icon(h.icon, self.windows_icons, self.original_icons, (!self.windows_icons && crate::settings::menu_accent_icons()).then_some(p.accent))))
                         .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(h.label.clone()))
                         .on_click(cx.listener(move |_, _, window, cx| run_in_main(run.clone(), window, cx)))
                 };
@@ -1745,7 +1745,8 @@ fn row_content(
     let icon_el: AnyElement = match icon {
         MenuIcon::None => div().into_any_element(),
         MenuIcon::Lucide(l) => {
-            let tint = (!original_icons && explorer_context).then(|| explorer_icon_color(l, p.dark)).flatten();
+            // (tFiles' accent menu style: every menu's plain icons in the accent colour; the Windows look keeps its own glyphs)
+            let tint = (!original_icons && explorer_context).then(|| explorer_icon_color(l, p.dark)).flatten().or_else(|| (!original_icons && !explorer_context && crate::settings::menu_accent_icons()).then_some(p.accent));
             lucide_menu_icon(l, explorer_context, original_icons, tint)
         }
         MenuIcon::Tinted(l, c) => lucide_menu_icon(l, explorer_context, original_icons, Some(c)),
