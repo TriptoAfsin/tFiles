@@ -3,7 +3,7 @@
 Every icon size is rendered from vector (no downscaling): rustyfiles.svg for 32 px and up,
 rustyfiles-small.svg (no glow / rim light, larger bolt) for 16–24 px, which is what the
 taskbar and Explorer show. Rendering uses headless Chrome or Edge (transparent background);
-packing uses Pillow. Usage: python tools/make_icon.py
+packing is our own (`write_ico`). Usage: python tools/make_icon.py
 """
 import os
 import shutil
@@ -58,6 +58,40 @@ def render(svg_path, size, work, exe):
     return Image.open(out).convert("RGBA").crop((0, 0, size, size))
 
 
+def write_ico(path, images):
+    """Plain BMP frames, each with its 1-bit AND mask after the colours, as the ICO format has them.
+
+    Pillow's BMP frames leave the mask out, which Windows forgives but Velopack's icon reader (vpk pack --icon) does not: it gave
+    up on the whole file without an error, and Setup.exe and Update.exe shipped with no icon (found 2026-12-15).
+    """
+    import struct
+
+    frames = []
+    for im in images:
+        w, h = im.size
+        px = im.load()
+        colours = bytearray()
+        mask = bytearray()
+        mask_row = ((w + 31) // 32) * 4
+        for y in range(h - 1, -1, -1):  # bottom-up rows
+            bits = bytearray(mask_row)
+            for x in range(w):
+                r, g, b, a = px[x, y]
+                colours += bytes((b, g, r, a))
+                if a == 0:
+                    bits[x // 8] |= 0x80 >> (x % 8)
+            mask += bits
+        header = struct.pack("<IiiHHIIiiII", 40, w, h * 2, 1, 32, 0, len(colours) + len(mask), 0, 0, 0, 0)
+        frames.append((w, h, header + colours + mask))
+    data = struct.pack("<HHH", 0, 1, len(frames))
+    offset = 6 + 16 * len(frames)
+    for w, h, blob in frames:
+        data += struct.pack("<BBBBHHII", w % 256, h % 256, 0, 0, 1, 32, len(blob), offset)
+        offset += len(blob)
+    with open(path, "wb") as f:
+        f.write(data + b"".join(blob for _, _, blob in frames))
+
+
 def main():
     exe = browser()
     work = tempfile.mkdtemp(prefix="rf-icon-")
@@ -65,9 +99,7 @@ def main():
         images = [render(SMALL if s <= SMALL_MAX else BIG, s, work, exe) for s in SIZES]
         biggest = images[-1]
         out = os.path.join(ASSETS, "rustyfiles.ico")
-        # each size is its own rendering (Pillow keeps appended images whose size matches)
-        # plain BMP frames: every Windows API and tool reads them (some choke on PNG frames)
-        biggest.save(out, sizes=[(s, s) for s in SIZES], append_images=images[:-1], bitmap_format="bmp")
+        write_ico(out, images)
         biggest.save(os.path.join(ASSETS, "rustyfiles.png"))
         print("wrote", os.path.abspath(out))
     finally:
