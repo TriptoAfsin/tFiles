@@ -862,12 +862,19 @@ impl FolderView {
             items: Sub::Pending { key: "more", fallback: None },
             click: None,
         });
-        if explorer_theme && mp.properties {
+        // tFiles: Properties is the menu's last row in every look, below the programs' commands, as in Explorer (the owner,
+        // 2026-12-15: "the properties option should be shown at the bottom always"); it was a row only in the Windows look, and
+        // otherwise only the wrench of the icon row at the top, which then goes so that it is not there twice
+        if mp.properties {
+            v.push(Item::Separator);
             v.push(Item::action(t!("Özellikler"), icon(L::Wrench), act(me, |v, _, cx| v.properties(cx))).hint(crate::keymap_editor::menu_keys("Alt+Enter", cx)));
         }
         let mut quick = self.quick_clipboard(me, true);
         if explorer_theme {
-            quick.retain(|q| !matches!(q.icon, L::ClipboardPaste | L::Wrench));
+            quick.retain(|q| !matches!(q.icon, L::ClipboardPaste));
+        }
+        if mp.properties {
+            quick.retain(|q| !matches!(q.icon, L::Wrench));
         }
         if in_archive {
             // (Windows' share sheet needs real files)
@@ -1079,8 +1086,15 @@ impl FolderView {
         }
         v.push(Item::Separator);
         v.push(Item::Sub { hint: None, mnemonic: None, label: t!("Diğer seçenekleri göster").into(), icon: icon(L::Ellipsis), items: Sub::Pending { key: "more", fallback: None }, click: None });
+        // (tFiles: the folder's Properties last, as on an item's menu)
+        let mut quick = self.quick_clipboard(me, false);
+        if mp.properties {
+            v.push(Item::Separator);
+            v.push(Item::action(t!("Özellikler"), icon(L::Wrench), act(me, |v, _, cx| v.folder_properties(cx))).hint(crate::keymap_editor::menu_keys("Alt+Enter", cx)));
+            quick.retain(|q| !matches!(q.icon, L::Wrench));
+        }
         own_access_keys(&mut v);
-        Menu { quick: self.quick_clipboard(me, false), items: v }
+        Menu { quick, items: v }
     }
 
     /// F2 from the menu: bulk rename for several items, inline for one.

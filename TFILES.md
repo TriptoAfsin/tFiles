@@ -24,6 +24,7 @@ and macOS written in Rust. It installs and updates the way rustyfiles does, from
 | Cards / List switch beside the Drives heading on Home | `folder_view.rs` (`drives_head`) | tFiles only |
 | Faster right-click menu: the shell extensions are loaded a few seconds after start, and "Prepare the menu ahead" waits 150 ms instead of 350 | `ctx_menu.rs` (`warm_shell_menu`, `PREPARE_AFTER`) | tFiles only |
 | Menu style (Settings › Menu): Classic, or the empty-space menu grouped into submenus like Nilesoft Shell with icons coloured by kind or in the accent colour | `settings.rs` (`MenuStyle`), `ctx_menu.rs` (`background_menu`) | tFiles only |
+| Menu density (Settings › Menu): five row heights, 36 to 20 px, in every look; Properties is the last row of every right-click menu; side buttons off by default; the folder's own menu is prepared ahead | `settings.rs` (`MenuDensity`), `liquid.rs` (`metrics`), `ctx_menu.rs` | tFiles only |
 
 Features go to upstream as pull requests first.
 
