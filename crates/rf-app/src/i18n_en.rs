@@ -546,6 +546,7 @@ pub const EN: &[(&str, &str)] = &[
     ("Klasik", "Classic"),
     ("Gruplu, türüne göre renkli", "Grouped, coloured by kind"),
     ("Gruplu, vurgu renginde", "Grouped, in the accent colour"),
+    ("Gruplu, beyaz simgeler", "Grouped, white icons"),
     ("Dosya yönetimi", "File manage"),
     ("Araçlar", "Tools"),
     ("Görüntüle", "View"),

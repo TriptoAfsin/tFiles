@@ -67,8 +67,11 @@ pub enum MenuStyle {
     Classic,
     /// Grouped into Terminal, Copy path, File manage and Git, each icon coloured by what the command is about.
     Nilesoft,
-    /// Grouped into Copy and Tools, every icon in the accent colour, so the menu follows the accent that is picked.
+    /// Grouped into Copy and Tools, every icon in the accent colour, so the menu follows the accent that is picked. The accent tints
+    /// the icons of every other menu too (Home, tabs, the toolbar's), not only this one.
     Accent,
+    /// tFiles: grouped as Nilesoft is, with the plain white (theme text) icons: the owner liked the classic icons' look (2026-12-15).
+    Mono,
 }
 
 /// How far apart the rows of the menus are (Settings › Menu › "Menu density"). tFiles: a user asked for four or five steps "so that
@@ -1866,6 +1869,12 @@ static EXPLORER_METRICS: std::sync::atomic::AtomicBool = std::sync::atomic::Atom
 static COMPACT_MENUS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 /// [`MenuDensity`] as a number (0 spacious … 4 tight), for the menus' measures.
 static MENU_DENSITY: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(1);
+/// tFiles: Settings › Menu › "Menu style" is the accent one: every menu's icons take the accent colour (read where menus draw).
+static MENU_ACCENT_ICONS: AtomicBool = AtomicBool::new(false);
+
+pub fn menu_accent_icons() -> bool {
+    MENU_ACCENT_ICONS.load(Ordering::Relaxed)
+}
 static COMMAND_BAR_HEIGHT: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 static TEXT_PERCENT: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(100);
 /// The chosen material is one a Windows without materials can still give the MAIN window (Acrylic, HyperGlass): see
@@ -2351,6 +2360,7 @@ impl Settings {
         EXPLORER_METRICS.store(self.windows_file_explorer_theme && self.explorer_metrics, Ordering::Relaxed);
         COMPACT_MENUS.store(self.windows_file_explorer_theme && self.compact_menus, Ordering::Relaxed);
         MENU_DENSITY.store(self.menu_density.as_u8(), Ordering::Relaxed);
+        MENU_ACCENT_ICONS.store(self.menu.style == MenuStyle::Accent, Ordering::Relaxed);
         TEXT_PERCENT.store(self.text_percent, Ordering::Relaxed);
         COMMAND_BAR_HEIGHT.store(self.command_bar_height, Ordering::Relaxed);
         MAIN_ONLY.store(main_window_only(self.backdrop), Ordering::Relaxed);

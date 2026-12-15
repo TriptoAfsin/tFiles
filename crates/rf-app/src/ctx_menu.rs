@@ -897,13 +897,15 @@ impl FolderView {
         // tFiles' menu styles (Settings › Menu › "Menu style"): Classic is the menu as it always was. The two grouped ones fold
         // the less used rows into submenus, as Nilesoft Shell's Explorer menu does, and colour the icons: by what the command is
         // about (the file kinds' colours, so they match the rows of the list), or all in the accent colour.
-        let style = mp.style;
+        // (the white-icon style has Nilesoft's layout: only the icons' colours differ)
+        let tint_style = mp.style;
+        let style = if tint_style == MenuStyle::Mono { MenuStyle::Nilesoft } else { tint_style };
         let grouped = style != MenuStyle::Classic;
         let kind = |c: Category| crate::theme::kind_color(c, dark);
         let (view_c, refresh_c, term_c, clip_c, manage_c, git_c, edit_c) =
             (kind(Category::Document), kind(Category::Spreadsheet), kind(Category::Audio), kind(Category::Code), kind(Category::Image), kind(Category::Pdf), kind(Category::Audio));
-        let ic = move |l: L, c: Hsla| match style {
-            MenuStyle::Classic => icon(l),
+        let ic = move |l: L, c: Hsla| match tint_style {
+            MenuStyle::Classic | MenuStyle::Mono => icon(l),
             MenuStyle::Nilesoft => MenuIcon::Tinted(l, c),
             MenuStyle::Accent => MenuIcon::Tinted(l, accent),
         };
@@ -1019,7 +1021,7 @@ impl FolderView {
         match style {
             MenuStyle::Classic => v.extend(git_row),
             // Nilesoft's order: the tools in their submenus, then making things (select, new), then the clipboard and undo
-            MenuStyle::Nilesoft => {
+            MenuStyle::Nilesoft | MenuStyle::Mono => {
                 if !term_rows.is_empty() {
                     v.push(Item::sub("Terminal", ic(L::SquareTerminal, term_c), term_rows));
                 }
