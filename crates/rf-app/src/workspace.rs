@@ -8049,6 +8049,25 @@ impl Workspace {
         let mut has_dur = false;
         if in_folder {
             left = left.child(crate::i18n::items(count));
+            // tFiles: the open folder's total size, measured only when asked (a walk of a big tree takes a while)
+            if tab.location().path().is_some_and(|d| !crate::archive_view::is_browsable_path(d)) {
+                use crate::folder_view::DirSize;
+                let tab_h = self.active_tab().clone();
+                let link = |id: &'static str| {
+                    div()
+                        .id(id)
+                        .text_color(p.text_tertiary)
+                        .cursor_pointer()
+                        .hover(|s| s.text_color(p.accent).underline())
+                        .child(t!("Boyutu hesapla"))
+                        .on_click(move |_, _, cx| tab_h.update(cx, |v, cx| v.measure_here(cx)))
+                };
+                left = match tab.here_size() {
+                    None | Some(DirSize::Unknown) => left.child(link("here-size")),
+                    Some(DirSize::Partial(b)) => left.child(format!("{} {}", t!("Hesaplanıyor…"), rf_core::format::size(b))),
+                    Some(DirSize::Done(f)) => left.child(rf_core::format::size(f.bytes)),
+                };
+            }
             if sel > 0 {
                 let (s, dur_shown) = format_selection_status(sel, sel_size, has_dir, sel_dur);
                 has_dur = dur_shown;

@@ -7209,6 +7209,21 @@ impl FolderView {
     }
 
     /// The "Calculate size" link of a folder: the disk is walked, whatever Everything said, network drives included.
+    /// tFiles: the open folder's own size for the status bar, once measured there (none before: the bar offers "Calculate size").
+    pub(crate) fn here_size(&self) -> Option<DirSize> {
+        self.location().path().and_then(|d| self.folder_sizes.get(d).copied())
+    }
+
+    /// tFiles: the status bar's "Calculate size": the open folder measured as the Size column measures one of its folders. Not in
+    /// an archive, which has no folder on disk to walk. A new folder clears it with the other sizes.
+    pub(crate) fn measure_here(&mut self, cx: &mut Context<Self>) {
+        let Some(dir) = self.location().path().map(Path::to_path_buf) else { return };
+        if crate::archive_view::is_browsable_path(&dir) {
+            return;
+        }
+        self.measure_by_hand(dir, cx);
+    }
+
     fn measure_by_hand(&mut self, dir: PathBuf, cx: &mut Context<Self>) {
         self.size_walk_only.insert(dir.clone());
         self.folder_sizes.remove(&dir);
