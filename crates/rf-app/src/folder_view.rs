@@ -10484,6 +10484,16 @@ impl FolderView {
             .size_full()
             .relative()
             .overflow_y_scroll()
+            // tFiles: a press on empty space clears the picked tile or drive, as in Explorer (owner's report, 2026-12-15). Safe for the
+            // items themselves: they select on the click (the release), which comes after this.
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, _: &MouseDownEvent, _, cx| {
+                    if this.home_selected.take().is_some() {
+                        cx.notify();
+                    }
+                }),
+            )
             .on_mouse_down(
                 MouseButton::Right,
                 cx.listener(|this, ev: &MouseDownEvent, window, cx| {
