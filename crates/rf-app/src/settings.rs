@@ -1629,7 +1629,9 @@ impl Default for Settings {
             last_tab_close: LastTabClose::Window,
             tab_close_buttons: true,
             tabs_reach_top: true,
-            menu_side_buttons: true,
+            // tFiles: off. Two icons on one row (the side button beside the command's own icon) looked cluttered to the owner
+            // (2026-12-15); the variants are rows of their own instead.
+            menu_side_buttons: false,
             menu_show_all: false,
             new_tab_address: false,
             backspace_to_parent: false,

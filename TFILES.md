@@ -28,6 +28,7 @@ and macOS written in Rust. It installs and updates the way rustyfiles does, from
 | Removed: the Dock, Start panel, desktop, the Windows shell replacement and the shell guard | `dock/`, `shell/`, `desktop_page.rs`, `crates/rf-shellguard` | lighter app: chosen by the owner, 2026-12-15 |
 | Removed: HyperDownload (downloads page, torrent chooser, link download) and the add-on store; the bundled themes stay | `hyperdownload.rs`, `addons.rs`, `addons_page.rs`, `downloads_view.rs` | lighter app: chosen by the owner, 2026-12-15 |
 | Removed: the pointer motion blur and shake to find (HyperMouse) | `cursor_blur.rs` (rf-app and rf-win) | lighter app: chosen by the owner, 2026-12-15 |
+| Menu density (Settings › Menu): five row heights, 36 to 20 px, in every look; Properties is the last row of every right-click menu; side buttons off by default; the folder's own menu is prepared ahead | `settings.rs` (`MenuDensity`), `liquid.rs` (`metrics`), `ctx_menu.rs` | tFiles only |
 
 Features go to upstream as pull requests first.
 
