@@ -3109,9 +3109,9 @@ theme = \"dark\"
         }
         assert_eq!(Settings::parse_lenient("windows_placeholder_icons = \"off\"\n").unwrap().windows_placeholder_icons, P::Off);
         assert_eq!(Settings::parse_lenient("windows_placeholder_icons = \"all\"\n").unwrap().windows_placeholder_icons, P::All);
-        // unknown value falls back to Off without losing neighbouring fields
+        // unknown value falls back to the default (tFiles: Folders) without losing neighbouring fields
         let bad = Settings::parse_lenient("windows_placeholder_icons = \"bogus\"\nshow_hidden = true\n").unwrap();
-        assert_eq!(bad.windows_placeholder_icons, P::Off);
+        assert_eq!(bad.windows_placeholder_icons, P::Folders);
         assert!(bad.show_hidden);
         // preview pane override defaults to following windows_placeholder_icons and leaves no key until set
         let legacy_on = Settings::parse_lenient("windows_placeholder_icons = true\n").unwrap();
