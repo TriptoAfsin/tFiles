@@ -10,7 +10,6 @@ mod convert_ring;
 mod convert_table;
 mod convert_video;
 mod convert_video_helper;
-mod cursor_blur;
 mod convert_documents;
 mod aliases;
 mod app_icon;
@@ -810,11 +809,6 @@ pub fn main() {
     if convert_video_helper::is_arg(std::env::args().nth(1).as_deref()) {
         let rest: Vec<String> = std::env::args().skip(2).collect();
         std::process::exit(convert_video_helper::run(&rest));
-    }
-    // `--cursor-blur`: the pointer motion blur's helper, nothing else (see cursor_blur): no settings, no logging, a window of its own
-    // that clicks fall through; it reads its settings on stdin and ends with it
-    if cursor_blur::is_arg(std::env::args().nth(1).as_deref()) {
-        std::process::exit(cursor_blur::run());
     }
     // `--state`: the running rustyfiles' open folders and selection as JSON, when the user has allowed it (issue 690; see state_api)
     if std::env::args().nth(1).as_deref() == Some("--state") {

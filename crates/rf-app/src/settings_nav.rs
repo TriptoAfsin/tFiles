@@ -56,7 +56,6 @@ pub enum Sub {
     ContextMenu,
     Shortcuts,
     Scrolling,
-    HyperMouse,
     HyperSearch,
     FileSearch,
     Integration,
@@ -112,7 +111,7 @@ const fn s(sub: Sub, cat: Cat, icon: L, name: &'static str, blurb: &'static str,
 }
 
 /// Every sub-page, in the order of its category's cards.
-pub static SUBS: [SubInfo; 40] = [
+pub static SUBS: [SubInfo; 39] = [
     s(Sub::GeneralLanguage, Cat::General, L::Languages, "Dil ve bölge", "Arayüzün dili, tarih ve boyut biçimi", true),
     s(Sub::GeneralStartup, Cat::General, L::Power, "Başlangıç", "Açılışta ne açılır, Windows ile başlatma, arka planda çalışma", true),
     s(Sub::GeneralOps, Cat::General, L::ListChecks, "İşlemler ve bildirimler", "Kopyalama ilerlemesi, bitince bildirim ve ses", true),
@@ -139,9 +138,6 @@ pub static SUBS: [SubInfo; 40] = [
     s(Sub::ContextMenu, Cat::ContextMenu, L::Menu, "Sağ tık menüsü", "Menüdeki komutlar ve menünün davranışı", true),
     s(Sub::Shortcuts, Cat::Input, L::Keyboard, "Kısayollar", "Klavye kısayolları, komut paleti", true),
     s(Sub::Scrolling, Cat::Input, L::Mouse, "Kaydırma ve fare", "Akıcı kaydırma", true),
-    // the pointer's motion blur and shake to find (cursor_blur): named in the family of HyperGlass, HyperTask, HyperSearch, on its
-    // own page, as the user and the main session agreed on 2026-12-13
-    s(Sub::HyperMouse, Cat::Input, L::MousePointer, "HyperMouse", "İmleç hareket bulanıklığı, sallayınca büyüyen imleç", true),
     s(Sub::HyperSearch, Cat::Search, L::Search, "HyperSearch", "Her yerden arama: kısayolu, web araması, yer imleri", true),
     s(Sub::FileSearch, Cat::Search, L::FileSearch, "Dosya arama ve dizin", "Klasörlerde arama, hızlı arama dizini", true),
     s(Sub::Integration, Cat::Shell, L::AppWindow, "Windows ile bütünleşme", "Varsayılan dosya yöneticisi, Aç / Kaydet", true),
@@ -282,7 +278,6 @@ pub fn arg_of(sub: Sub) -> &'static str {
         Sub::ContextMenu => "contextmenu",
         Sub::Shortcuts => "shortcuts",
         Sub::Scrolling => "scrolling",
-        Sub::HyperMouse => "hypermouse",
         Sub::HyperSearch => "hypersearch",
         Sub::FileSearch => "files",
         Sub::Integration => "integration",

@@ -24,6 +24,10 @@ and macOS written in Rust. It installs and updates the way rustyfiles does, from
 | Cards / List switch beside the Drives heading on Home | `folder_view.rs` (`drives_head`) | tFiles only |
 | Faster right-click menu: the shell extensions are loaded a few seconds after start, and "Prepare the menu ahead" waits 150 ms instead of 350 | `ctx_menu.rs` (`warm_shell_menu`, `PREPARE_AFTER`) | tFiles only |
 | Menu style (Settings › Menu): Classic, or the empty-space menu grouped into submenus like Nilesoft Shell with icons coloured by kind or in the accent colour | `settings.rs` (`MenuStyle`), `ctx_menu.rs` (`background_menu`) | tFiles only |
+| Removed: the speed test (Settings page, `bench`), and the donate strip | `bench.rs`, `bench_view.rs`, `donate.rs` | lighter app: chosen by the owner, 2026-12-15 |
+| Removed: the Dock, Start panel, desktop, the Windows shell replacement and the shell guard | `dock/`, `shell/`, `desktop_page.rs`, `crates/rf-shellguard` | lighter app: chosen by the owner, 2026-12-15 |
+| Removed: HyperDownload (downloads page, torrent chooser, link download) and the add-on store; the bundled themes stay | `hyperdownload.rs`, `addons.rs`, `addons_page.rs`, `downloads_view.rs` | lighter app: chosen by the owner, 2026-12-15 |
+| Removed: the pointer motion blur and shake to find (HyperMouse) | `cursor_blur.rs` (rf-app and rf-win) | lighter app: chosen by the owner, 2026-12-15 |
 
 Features go to upstream as pull requests first.
 
