@@ -83,6 +83,37 @@ pub enum MenuStyle {
     Accent,
 }
 
+/// How far apart the rows of the menus are (Settings › Menu › "Menu density"). tFiles: a user asked for four or five steps "so that
+/// people can fit whatever sort of compactness they might like"; "Compact menus" was one step, and only with the Windows look.
+/// Normal is the size the menus always had.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum MenuDensity {
+    /// 36 px rows.
+    Spacious,
+    /// 32 px rows, as before.
+    #[default]
+    Normal,
+    /// 28 px rows.
+    Cosy,
+    /// 24 px rows (the size "Compact menus" gives).
+    Compact,
+    /// 20 px rows.
+    Tight,
+}
+
+impl MenuDensity {
+    fn as_u8(self) -> u8 {
+        match self {
+            MenuDensity::Spacious => 0,
+            MenuDensity::Normal => 1,
+            MenuDensity::Cosy => 2,
+            MenuDensity::Compact => 3,
+            MenuDensity::Tight => 4,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "lowercase")]
 pub enum DefaultView {
@@ -1203,6 +1234,8 @@ pub struct Settings {
     /// With the Windows File Explorer look, menus at the size of Windows' own: rows 24 px apart (Windows' classic menu: 22), 12 px
     /// text, narrower (issue 693).
     pub compact_menus: bool,
+    /// How far apart the menus' rows are ([`MenuDensity`]); Normal with "Compact menus" on (in the Windows look) stays compact.
+    pub menu_density: MenuDensity,
     /// With the Windows File Explorer look, the command bar stands over the list only, as without that look, instead of across the
     /// window over the sidebar too (issue 693).
     pub commandbar_over_list: bool,
@@ -2072,6 +2105,7 @@ impl Default for Settings {
             compact_window: false,
             explorer_metrics: false,
             compact_menus: false,
+            menu_density: MenuDensity::Normal,
             commandbar_over_list: false,
             commandbar_on_home: false,
             commandbar_on_home_explorer_look: true,
@@ -2380,6 +2414,8 @@ static WINDOWS_PLACEHOLDER_ICONS: AtomicU8 = AtomicU8::new(0);
 static SOLID_CLEARTYPE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static EXPLORER_METRICS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 static COMPACT_MENUS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// [`MenuDensity`] as a number (0 spacious … 4 tight), for the menus' measures.
+static MENU_DENSITY: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(1);
 static DOCK_ON_RIGHT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// The Dock stands on the screen's right edge: its islands are top, middle and bottom (the texts that name them follow).
@@ -2468,6 +2504,13 @@ pub fn list_text_px(window: &Window) -> Pixels {
 /// Settings › "Compact menus", with the Windows look on: read by the menus' measures, where there is no `App` at hand.
 pub fn compact_menus() -> bool {
     COMPACT_MENUS.load(Ordering::Relaxed)
+}
+
+/// Settings › Menu › "Menu density" as a number, 0 (spacious) to 4 (tight); 1 is the menus' usual size. "Compact menus" in the
+/// Windows look makes Normal compact, as it did before there were steps.
+pub fn menu_density() -> u8 {
+    let d = MENU_DENSITY.load(Ordering::Relaxed);
+    if d == 1 && compact_menus() { 3 } else { d }
 }
 
 /// Settings › Appearance › "Text size" as the base size (rem) of a window: the popup menus and lists open windows of their own, which
@@ -2923,6 +2966,7 @@ impl Settings {
         SOLID_CLEARTYPE.store(self.solid_cleartype, Ordering::Relaxed);
         EXPLORER_METRICS.store(self.windows_file_explorer_theme && self.explorer_metrics, Ordering::Relaxed);
         COMPACT_MENUS.store(self.windows_file_explorer_theme && self.compact_menus, Ordering::Relaxed);
+        MENU_DENSITY.store(self.menu_density.as_u8(), Ordering::Relaxed);
         TEXT_PERCENT.store(self.text_percent, Ordering::Relaxed);
         COMMAND_BAR_HEIGHT.store(self.command_bar_height, Ordering::Relaxed);
         DOCK_ON_RIGHT.store(self.dock_position == DockPosition::Right, Ordering::Relaxed);

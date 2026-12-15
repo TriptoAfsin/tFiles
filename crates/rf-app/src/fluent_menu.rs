@@ -1462,7 +1462,11 @@ impl MenuView {
 
     /// `column`: the level reserves the leading tick column (liquid look, some row ticked).
     fn render_row(&self, level: usize, ix: usize, item: &Item, column: bool, side_col: bool, p: &Palette, cx: &mut Context<Self>) -> AnyElement {
-        let highlighted = self.hl == Some((level, ix)) || self.open.get(level) == Some(&ix);
+        // The row whose submenu is open keeps its highlight only while the pointer is not on another row of its level: during the
+        // hover delay before the next submenu replaces it, two rows were lit at once (tFiles, a user: "the experience might feel
+        // cluttered"). The liquid capsule already follows the pointer's row first (`capsule_target`).
+        let pointer_elsewhere = matches!(self.hl, Some((l, j)) if l == level && j != ix);
+        let highlighted = self.hl == Some((level, ix)) || (self.open.get(level) == Some(&ix) && !pointer_elsewhere);
         let m = liquid::metrics(self.liquid);
         match item {
             // (no row shrinks: in a level that scrolls, the list squeezed its rows to fit instead, and a submenu then opened beside
@@ -1531,12 +1535,12 @@ impl MenuView {
                         .min_w_0()
                         .h(px(if m.hl_h > 0.0 { m.hl_h } else { m.row_h - 4.0 }))
                         .px_2()
-                        .map(|d| if crate::settings::compact_menus() { d.gap_2() } else { d.gap_3() })
+                        .map(|d| if crate::settings::menu_density() >= 3 { d.gap_2() } else { d.gap_3() })
                         .items_center()
                         .rounded(px(if self.liquid { m.hl_h / 2.0 } else { 4.0 }))
                         .hover(|d| d.bg(p.hover))
                         .active(|d| d.bg(p.pressed))
-                        .map(|d| if crate::settings::compact_menus() { d.text_size(compact_text()) } else { d.text_sm() })
+                        .map(|d| if crate::settings::menu_density() >= 3 { d.text_size(compact_text()) } else { d.text_sm() })
                         .text_color(p.text)
                         .child(div().w(icon_size()).flex_shrink_0().flex().items_center().justify_center().child(lucide_menu_icon(h.icon, self.windows_icons, self.original_icons, None)))
                         .child(div().flex_1().min_w_0().overflow_hidden().text_ellipsis().whitespace_nowrap().child(h.label.clone()))

@@ -864,6 +864,53 @@ impl Render for ColumnGhost {
     }
 }
 
+/// The header in the hand while a column is moved: its name on a chip that follows the pointer. (It was an empty view, so nothing
+/// moved with the pointer and only the 2 px edge on the header under it showed where the column would go; tFiles, a user: "the
+/// column dragging on details view is not that smooth".)
+struct ColumnChip {
+    label: SharedString,
+    bg: Hsla,
+    fg: Hsla,
+    edge: Hsla,
+}
+
+impl Render for ColumnChip {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .h(px(28.))
+            .px_2()
+            .flex()
+            .items_center()
+            .text_xs()
+            .whitespace_nowrap()
+            .rounded(crate::theme::RADIUS_SM)
+            .border_1()
+            .border_color(self.edge)
+            .bg(self.bg)
+            .text_color(self.fg)
+            .shadow_md()
+            .opacity(0.92)
+            .child(self.label.clone())
+    }
+}
+
+/// A moved column's name, for its chip (the names its header shows).
+fn col_key_label(key: ColKey, search: bool) -> &'static str {
+    match key {
+        ColKey::Tags => t!("Dosya etiketi"),
+        ColKey::Git => t!("Git durumu"),
+        ColKey::Sync => t!("Eşitleme durumu"),
+        ColKey::GitMessage => t!("Son commit mesajı"),
+        ColKey::GitAuthor => t!("Commit yazarı"),
+        ColKey::GitDate => t!("Commit tarihi"),
+        ColKey::GitHash => t!("Commit hash"),
+        ColKey::Modified => t!("Değiştirme tarihi"),
+        ColKey::Created => t!("Oluşturma tarihi"),
+        ColKey::Kind => if search { t!("Konum") } else { t!("Tür") },
+        ColKey::Size => t!("Boyut"),
+    }
+}
+
 /// Quick Look is showing (Esc closes it instead of clearing the selection).
 pub static QUICK_LOOK_OPEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -1495,6 +1542,9 @@ pub struct FolderView {
     /// Settings › "Prepare the menu ahead": the menu built while the pointer rested on an item, and the count that tells a rest
     /// that is still the latest (see `ctx_menu::menu_prefetch_hover`).
     pub(crate) prepared_menu: Option<crate::ctx_menu::PreparedMenu>,
+    /// (tFiles) The folder's own menu (its empty space), prepared the same way when the pointer leaves the items for the space
+    /// between them: kept apart from `prepared_menu`, which an item's menu replaces.
+    pub(crate) prepared_bg: Option<crate::ctx_menu::PreparedMenu>,
     pub(crate) prefetch_serial: u64,
     /// The pointer has left the window and has not come back: the items' details cards are held back. WHY: the toolkit puts a
     /// tooltip away at the next mouse move it hears, and once the pointer is over another program's window it hears none, so the
@@ -1816,6 +1866,7 @@ impl FolderView {
             drag_origin: None,
             native_menu: false,
             prepared_menu: None,
+            prepared_bg: None,
             prefetch_serial: 0,
             pointer_away: false,
             marquee: None,
@@ -8495,12 +8546,17 @@ impl FolderView {
                     cells.push((ColKey::Size, col("h-size", t!("Boyut"), SortKey::Size, Some(px(w[3])), right, cx).relative().child(handle(3, cx))));
                 }
                 let accent = p.accent;
+                let (chip_bg, chip_fg) = (p.card_bg, p.text);
                 let cells: Vec<(ColKey, AnyElement)> = cells
                     .into_iter()
                     .map(|(key, cell)| {
                         let cell = cell
-                            .on_drag(ColumnMove(key), |_, _, _, cx| cx.new(|_| ColumnGhost))
-                            .drag_over::<ColumnMove>(move |s, _, _, _| s.border_l_2().border_color(accent))
+                            .on_drag(ColumnMove(key), move |_, _, _, cx| {
+                                cx.new(|_| ColumnChip { label: col_key_label(key, search).into(), bg: chip_bg, fg: chip_fg, edge: accent })
+                            })
+                            // (a wash, not the 2 px left border it had: the border took room and shifted the header's name sideways
+                            // under the pointer as it passed over each one)
+                            .drag_over::<ColumnMove>(move |s, _, _, _| s.bg(accent.opacity(0.18)))
                             .on_drop(cx.listener(move |this, m: &ColumnMove, _, cx| this.move_column(m.0, key, cx)));
                         (key, cell.into_any_element())
                     })
@@ -8625,6 +8681,12 @@ impl FolderView {
             cx.background_executor().timer(std::time::Duration::from_millis(400)).await;
             let _ = this.update(cx, |v, cx| {
                 if v.col_save_gen != generation {
+                    return;
+                }
+                // still held: a pause in the drag is not its end. Saving here took the live width and ended the drag, so after
+                // 400 ms of holding still the column no longer followed the pointer (tFiles: "not that smooth")
+                if v.col_drag.is_some() && cx.has_active_drag() {
+                    v.schedule_col_save(cx);
                     return;
                 }
                 if let Some(n) = v.name_live.take() {

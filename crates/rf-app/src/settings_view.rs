@@ -2198,6 +2198,25 @@ fn general(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
     ));
     v.push(card(
         p,
+        L::Rows3,
+        t!("Menü yoğunluğu"),
+        Some(t!("Menülerin satırları arasındaki boşluk: daha sık satırlarla aynı yere daha çok komut sığar.")),
+        dropdown(
+            "menu-density",
+            p,
+            s.menu_density,
+            vec![
+                (crate::settings::MenuDensity::Spacious, t!("Geniş (36 px satırlar)").to_string()),
+                (crate::settings::MenuDensity::Normal, t!("Normal (32 px satırlar)").to_string()),
+                (crate::settings::MenuDensity::Cosy, t!("Orta (28 px satırlar)").to_string()),
+                (crate::settings::MenuDensity::Compact, t!("Sık (24 px satırlar)").to_string()),
+                (crate::settings::MenuDensity::Tight, t!("Çok sık (20 px satırlar)").to_string()),
+            ],
+            |s, v| s.menu_density = v,
+        ),
+    ));
+    v.push(card(
+        p,
         L::Palette,
         t!("Menü stili"),
         Some(t!("Boş alanın menüsü: bugünkü gibi, ya da komutları alt menülerde toplanmış ve renkli simgelerle (Nilesoft Shell gibi).")),

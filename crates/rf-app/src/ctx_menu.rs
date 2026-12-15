@@ -227,8 +227,9 @@ impl FolderView {
         // Our own "Set as desktop background" stands for one picture: Windows' row of the same name goes then (issue 2007: both were
         // listed). With several pictures it stays, since Windows makes a slideshow of them and ours does not.
         let own_wallpaper = !background && items.len() == 1 && rf_win::fileactions::is_image(&items[0]);
-        let job = match self.prepared_menu.take() {
-            Some(p) if !background && p.key == items && p.at.elapsed() < PREPARED_FOR => p.job,
+        let prepared = if background { self.prepared_bg.take().filter(|p| p.key == [dir.clone()]) } else { self.prepared_menu.take().filter(|p| p.key == items) };
+        let job = match prepared {
+            Some(p) if p.at.elapsed() < PREPARED_FOR => p.job,
             _ => start_menu_job(target, own, send_to, pkg_items, background),
         };
         let MenuJob { first: rx, later: rx_later } = job;
@@ -321,10 +322,24 @@ impl FolderView {
     /// `PREPARE_AFTER`, the item's menu is built in the background, so that a right click on it opens at once.
     pub(crate) fn menu_prefetch_hover(&mut self, vi: usize, on: bool, cx: &mut Context<Self>) {
         self.prefetch_serial += 1;
-        if !on || !cx.global::<crate::settings::Settings>().menu.prepare_on_hover {
+        if !cx.global::<crate::settings::Settings>().menu.prepare_on_hover {
             return;
         }
         let serial = self.prefetch_serial;
+        // (tFiles) the pointer left the item and came onto no other one: it is on the space between them, where a right click opens
+        // the folder's own menu, which was never prepared and waited for the shell's handlers on every click
+        if !on {
+            cx.spawn(async move |this, cx| {
+                cx.background_executor().timer(PREPARE_AFTER).await;
+                let _ = this.update(cx, |v, cx| {
+                    if v.prefetch_serial == serial {
+                        v.prepare_background_menu(cx);
+                    }
+                });
+            })
+            .detach();
+            return;
+        }
         cx.spawn(async move |this, cx| {
             cx.background_executor().timer(PREPARE_AFTER).await;
             let _ = this.update(cx, |v, cx| {
@@ -334,6 +349,24 @@ impl FolderView {
             });
         })
         .detach();
+    }
+
+    /// The folder's own menu (a right click on its empty space), built in the background like an item's (`prepare_menu_for`).
+    fn prepare_background_menu(&mut self, cx: &mut Context<Self>) {
+        if fluent_menu::is_open(cx) || self.native_menu || self.renaming.is_some() {
+            return;
+        }
+        if matches!(self.location(), rf_core::history::Location::Shell { .. }) {
+            return;
+        }
+        let Some(dir) = self.menu_dir(&[]) else { return };
+        let key = vec![dir.clone()];
+        if self.prepared_bg.as_ref().is_some_and(|p| p.key == key && p.at.elapsed() < PREPARED_FOR) {
+            return;
+        }
+        // (the same job a right click on the empty space starts: no programs of a file type, no "Send to")
+        let job = start_menu_job(ShellTarget::Background(dir.clone()), Vec::new(), false, key.clone(), true);
+        self.prepared_bg = Some(PreparedMenu { key, at: std::time::Instant::now(), job });
     }
 
     fn prepare_menu_for(&mut self, vi: usize, cx: &mut Context<Self>) {

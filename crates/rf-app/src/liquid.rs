@@ -381,18 +381,21 @@ pub struct Metrics {
 }
 
 pub fn metrics(liquid: bool) -> Metrics {
-    // Settings › "Compact menus", at the size of Windows' own: its classic menu's rows are 22 px apart at 100 % with 12 px text; ours
-    // keep 2 px more for their rounded highlight
-    let m = if crate::settings::compact_menus() {
-        if liquid {
-            Metrics { row_h: 26.0, hl_h: 22.0, pad_x: 6.0, pad_y: 4.0, sep_h: 7.0, sep_inset: 8.0 }
-        } else {
-            Metrics { row_h: 24.0, hl_h: 0.0, pad_x: 4.0, pad_y: 4.0, sep_h: 7.0, sep_inset: 0.0 }
-        }
-    } else if liquid {
-        Metrics { row_h: 34.0, hl_h: 29.0, pad_x: 8.0, pad_y: 6.0, sep_h: 9.0, sep_inset: 10.0 }
+    // Settings › Menu › "Menu density": five steps around the usual size (index 1). Step 3 is "Compact menus", at the size of
+    // Windows' own: its classic menu's rows are 22 px apart at 100 % with 12 px text; ours keep 2 px more for their rounded highlight.
+    // (row, liquid row, liquid capsule, liquid side padding, liquid top padding, separator, liquid separator inset)
+    const STEPS: [(f32, f32, f32, f32, f32, f32, f32); 5] = [
+        (36.0, 38.0, 33.0, 8.0, 6.0, 10.0, 10.0),
+        (32.0, 34.0, 29.0, 8.0, 6.0, 9.0, 10.0),
+        (28.0, 30.0, 25.0, 7.0, 5.0, 8.0, 9.0),
+        (24.0, 26.0, 22.0, 6.0, 4.0, 7.0, 8.0),
+        (20.0, 22.0, 19.0, 5.0, 3.0, 5.0, 7.0),
+    ];
+    let (row, l_row, l_hl, l_px, l_py, sep, l_inset) = STEPS[(crate::settings::menu_density() as usize).min(4)];
+    let m = if liquid {
+        Metrics { row_h: l_row, hl_h: l_hl, pad_x: l_px, pad_y: l_py, sep_h: sep, sep_inset: l_inset }
     } else {
-        Metrics { row_h: 32.0, hl_h: 0.0, pad_x: 4.0, pad_y: 4.0, sep_h: 9.0, sep_inset: 0.0 }
+        Metrics { row_h: row, hl_h: 0.0, pad_x: 4.0, pad_y: 4.0, sep_h: sep, sep_inset: 0.0 }
     };
     scaled(m, crate::settings::text_scale())
 }
