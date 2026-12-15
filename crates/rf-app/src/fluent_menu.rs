@@ -1241,6 +1241,16 @@ impl MenuView {
         }
     }
 
+    /// tFiles: the pointer left a row: its highlight goes, as in File Explorer, unless another row has taken it already. A row whose
+    /// submenu is open stays lit through `open` (render_row). Before this the last row hovered stayed lit with the pointer outside
+    /// the menu (owner's report, 2026-12-15).
+    fn unhover_row(&mut self, level: usize, ix: usize, cx: &mut Context<Self>) {
+        if self.hl == Some((level, ix)) {
+            self.hl = None;
+            cx.notify();
+        }
+    }
+
     fn hover_row(&mut self, level: usize, ix: usize, is_sub: bool, cx: &mut Context<Self>) {
         self.hl = Some((level, ix));
         self.hover_gen += 1;
@@ -1520,6 +1530,8 @@ impl MenuView {
                     .on_hover(cx.listener(move |m, on: &bool, _, cx| {
                         if *on {
                             m.hover_row(level, ix, false, cx)
+                        } else {
+                            m.unhover_row(level, ix, cx)
                         }
                     }))
                     .when(enabled, |d| d.on_click(cx.listener(move |m, _, window, cx| m.activate(level, ix, window, cx))))
@@ -1557,6 +1569,8 @@ impl MenuView {
                     .on_hover(cx.listener(move |m, on: &bool, _, cx| {
                         if *on {
                             m.hover_row(level, ix, false, cx)
+                        } else {
+                            m.unhover_row(level, ix, cx)
                         }
                     }))
                     // (lined up with the other rows: their leading columns, empty here. A row's icon stands at its padding, the leading
@@ -1582,6 +1596,8 @@ impl MenuView {
                 .on_hover(cx.listener(move |m, on: &bool, _, cx| {
                     if *on {
                         m.hover_row(level, ix, true, cx)
+                    } else {
+                        m.unhover_row(level, ix, cx)
                     }
                 }))
                 .on_click(cx.listener(move |m, _, window, cx| m.activate(level, ix, window, cx)))
