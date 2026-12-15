@@ -5959,6 +5959,11 @@ impl Workspace {
             .bg(if cx.global::<crate::settings::Settings>().accent_address_bar { theme::wash(p.content_bg, p.accent, theme::accent_wash_amount(p)) } else { p.content_bg })
             .border_1()
             .border_color(if focused { p.accent } else { p.border })
+            // tFiles: under the pointer, a faint version of the focus ring, so the bar reads as something to click (owner, 2026-12-15)
+            .when(!focused, |d| {
+                let ring = p.accent.opacity(0.45);
+                d.hover(move |s| s.border_color(ring))
+            })
             .relative()
             // the New Year's frost (seasonal.rs)
             .when(crate::seasonal::on(cx), |d| d.child(crate::seasonal::frost(if explorer_look { f32::from(theme::RADIUS) } else { 18. }, p.dark)))
