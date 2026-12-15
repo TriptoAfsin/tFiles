@@ -80,6 +80,12 @@ pub fn sync_explorer_catch(on: bool) {
     if !explorer_catch_allowed(side_process(), is_pick, MAIN_SERVICES_ACTIVE.load(Ordering::Relaxed)) {
         return;
     }
+    // tFiles: a test copy (RUSTYFILES_MULTI_INSTANCE) never takes Explorer windows. Its settings are often a copy of the user's,
+    // so it took the same window as the real copy, and every launch it made stayed a test copy: one "Open Path" in Everything
+    // opened a window per running copy (2026-12-15).
+    if std::env::var_os("RUSTYFILES_MULTI_INSTANCE").is_some() {
+        return;
+    }
     rf_win::explorer_catch::set(on, |c| {
         if let Ok(exe) = std::env::current_exe() {
             if let Err(e) = std::process::Command::new(exe).args(rf_win::explorer_catch::args_for(&c)).spawn() {
