@@ -2427,7 +2427,7 @@ static COMPACT_MENUS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicB
 /// [`MenuDensity`] as a number (0 spacious … 4 tight), for the menus' measures.
 static MENU_DENSITY: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(1);
 /// tFiles: Settings › Menu › "Menu style" is the accent one: every menu's icons take the accent colour (read where menus draw).
-static MENU_ACCENT_ICONS: AtomicBool = AtomicBool::new(false);
+static MENU_ACCENT_ICONS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 pub fn menu_accent_icons() -> bool {
     MENU_ACCENT_ICONS.load(Ordering::Relaxed)
