@@ -146,7 +146,7 @@ pub static SUBS: [SubInfo; 39] = [
     s(Sub::LookTypes, Cat::Look, L::FileType, "Önizlenecek dosyalar", "Hangi dosyaların önizleneceği", true),
     s(Sub::Ferry, Cat::Addons, L::Send, "Ferry", "Yakındaki cihazlara dosya gönderme", true),
     s(Sub::Organizer, Cat::Addons, L::WandSparkles, "Dosya düzenleyici", "Klasörleri kurallarla düzenleme", true),
-    s(Sub::Performance, Cat::Advanced, L::Gauge, "Performans", "Çizim yöntemi, performans bilgisi", true),
+    s(Sub::Performance, Cat::Advanced, L::Gauge, "Performans", "Performans bilgisi", true),
     s(Sub::Admin, Cat::Advanced, L::ShieldCheck, "Yönetici izinleri", "Yönetici izni gereken özellikler", true),
     s(Sub::Developer, Cat::Advanced, L::Code, "Geliştirici", "Düzenleyici, Git durumu", true),
     s(Sub::Diagnostics, Cat::Advanced, L::FileText, "Tanılama", "Günlük dosyası, önbellek, betikler", true),
@@ -162,9 +162,15 @@ pub fn cat_of(sub: Sub) -> Cat {
     info(sub).cat
 }
 
+/// Whether a sub-page has something on this system. Upstream leaves its Dock and desktop pages out on Linux; tFiles has neither
+/// (TFILES.md), so every page it keeps is there on every system.
+pub fn on_this_system(_sub: Sub) -> bool {
+    true
+}
+
 /// A category's sub-pages that are ready, in order.
 pub fn subs(cat: Cat) -> Vec<&'static SubInfo> {
-    SUBS.iter().filter(|i| i.cat == cat && i.ready).collect()
+    SUBS.iter().filter(|i| i.cat == cat && i.ready && on_this_system(i.sub)).collect()
 }
 
 /// Where Settings stands: a category, and in it a sub-page or (`None`) the category's list of cards.

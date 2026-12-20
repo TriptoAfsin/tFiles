@@ -60,6 +60,9 @@ pub fn plan(to: Mode, now: &Facts) -> Plan {
         Mode::Beside => (false, false, None, None),
         Mode::Instead => (true, true, Some(true), Some(true)),
     };
+    // (Linux: a start at sign-in opens a window there, as there is no tray icon to start beside yet, which no mode asks for; the
+    // switch is left to the user)
+    let start = start.filter(|_| !cfg!(target_os = "linux"));
     set(&mut p.default_fm, now.default_fm, fm);
     set(&mut p.catch_explorer, now.catch_explorer, catch);
     if let Some(bg) = bg {
@@ -101,6 +104,8 @@ mod tests {
         assert_eq!(mode_of(&facts(true, true, true)), Some(Mode::Instead));
         // the default file manager alone is neither mode
         assert_eq!(mode_of(&facts(true, false, false)), None);
+        // (Linux: no mode turns the start at sign-in on, since it opens a window there)
+        assert_eq!(plan(Mode::Instead, &Facts::default()).start_with_windows, (!cfg!(target_os = "linux")).then_some(true));
     }
 
     #[test]

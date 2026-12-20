@@ -97,6 +97,35 @@ pub fn winrar() -> Option<PathBuf> {
 // ---------- passwords (remembered for this session only, never written to disk) ----------
 
 static PASSWORDS: Mutex<Option<HashMap<PathBuf, String>>> = Mutex::new(None);
+/// Whether encrypted archive passwords stay in memory for the session (issue 3484).
+static REMEMBER_PASSWORDS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// Updates session password retention; turning it off wipes any passwords kept in memory right away (issue 3484).
+pub fn set_remember_passwords(remember: bool) {
+    REMEMBER_PASSWORDS.store(remember, std::sync::atomic::Ordering::Relaxed);
+    if !remember {
+        clear_passwords();
+    }
+}
+
+pub fn remember_passwords() -> bool {
+    REMEMBER_PASSWORDS.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+pub fn clear_passwords() {
+    if let Some(m) = PASSWORDS.lock().unwrap().as_mut() {
+        m.clear();
+    }
+}
+
+/// Drops the password for `archive` once an operation has read it when session retention is off (issue 3484).
+pub fn forget_if_not_remembered(archive: &Path) {
+    if !remember_passwords() {
+        if let Some(m) = PASSWORDS.lock().unwrap().as_mut() {
+            m.remove(archive);
+        }
+    }
+}
 
 pub fn set_password(archive: &Path, pw: Option<String>) {
     {
@@ -384,6 +413,15 @@ pub fn is_browsable_path_by_name(p: &Path) -> bool {
     p.ancestors().any(is_browsable_by_name)
 }
 
+/// The archive file a place inside an archive is in, from the names alone (the command bar asks it on every frame): the Extract
+/// button extracts that archive while it is open like a folder, as Explorer's "Extract all" does. `None` for a plain folder, and for
+/// an archive inside another one, which has no file of its own on the disk to extract.
+pub fn open_archive_by_name(place: &Path) -> Option<PathBuf> {
+    let mut archives = place.ancestors().filter(|a| is_browsable_by_name(a));
+    let archive = archives.next()?;
+    archives.next().is_none().then(|| archive.to_path_buf())
+}
+
 /// Splits a path into (archive file, path inside it) when some ancestor is an archive file.
 /// A plain folder (or a non-existent path outside any archive) gives `None`.
 pub fn split(path: &Path) -> Option<(PathBuf, PathBuf)> {
@@ -437,7 +475,9 @@ fn listing(archive: &Path) -> anyhow::Result<Listing> {
             }
         }
     }
-    let l: Listing = Arc::new(rf_archive::list_with(archive, &options(archive))?);
+    let opts = options(archive);
+    forget_if_not_remembered(archive);
+    let l: Listing = Arc::new(rf_archive::list_with(archive, &opts)?);
     let mut g = LISTINGS.lock().unwrap();
     let c = g.get_or_insert_with(HashMap::new);
     if c.len() > 32 {
@@ -807,7 +847,7 @@ pub fn open_items(cx: &mut gpui_kit::App, paths: Vec<PathBuf>) {
 }
 
 /// Whether any of `paths` is an item inside an archive with no file of its own on disk.
-fn needs_extract(paths: &[PathBuf]) -> bool {
+pub(crate) fn needs_extract(paths: &[PathBuf]) -> bool {
     paths.iter().any(|p| !p.exists() && split_inside(p).is_some())
 }
 
@@ -1131,6 +1171,17 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
+    #[test]
+    fn the_extract_button_inside_an_archive_finds_the_archive_file() {
+        let zip = PathBuf::from(r"C:\x\Animatronic Eyes.zip");
+        assert_eq!(open_archive_by_name(&zip), Some(zip.clone()));
+        assert_eq!(open_archive_by_name(&zip.join("parts").join("eye")), Some(zip.clone()));
+        assert_eq!(open_archive_by_name(Path::new(r"C:\x\y.tar.gz\a")), Some(PathBuf::from(r"C:\x\y.tar.gz")));
+        assert_eq!(open_archive_by_name(Path::new(r"C:\x\parts")), None);
+        // (B.zip exists only inside A.zip)
+        assert_eq!(open_archive_by_name(&zip.join("B.zip").join("a")), None);
+    }
+
     /// Open with must extract an item inside an archive first (issue 2995). The archive itself
     /// and a real file need no extraction.
     #[test]
@@ -1353,5 +1404,28 @@ mod tests {
         assert!(base.join("middle").join("inner").join("copy.bin").exists());
         assert!(base.join("newest").join("inner").join("copy.bin").exists());
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn disabling_password_retention_clears_and_forgets_passwords() {
+        let p = PathBuf::from("secret_test_3484.zip");
+        set_remember_passwords(true);
+        set_password(&p, Some("hunter2".into()));
+        assert_eq!(options(&p).password.as_deref(), Some("hunter2"));
+        forget_if_not_remembered(&p);
+        assert_eq!(options(&p).password.as_deref(), Some("hunter2"), "kept while retention is on");
+
+        // turning retention off wipes any cached password immediately
+        set_remember_passwords(false);
+        assert_eq!(options(&p).password, None);
+
+        // a one-shot password entered for an operation is dropped once consumed
+        set_password(&p, Some("once".into()));
+        assert_eq!(options(&p).password.as_deref(), Some("once"));
+        forget_if_not_remembered(&p);
+        assert_eq!(options(&p).password, None);
+
+        // restore default for other tests in the same process
+        set_remember_passwords(true);
     }
 }

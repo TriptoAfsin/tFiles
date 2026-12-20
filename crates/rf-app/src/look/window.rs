@@ -556,10 +556,14 @@ impl LookWindow {
 
     fn drag_out(&self) {
         let items = vec![self.path.clone()];
-        let ui_thread = unsafe { windows::Win32::System::Threading::GetCurrentThreadId() };
-        unsafe {
+        #[cfg(windows)]
+        let ui_thread = unsafe {
+            let tid = windows::Win32::System::Threading::GetCurrentThreadId();
             let _ = windows::Win32::UI::Input::KeyboardAndMouse::ReleaseCapture();
-        }
+            tid
+        };
+        #[cfg(not(windows))]
+        let ui_thread = 0u32;
         rf_win::sta::run_drag(move |owner| {
             if let Err(e) = rf_win::dnd::drag_out(owner, ui_thread, &items) {
                 log::warn!("look drag: {e:#}");
@@ -625,7 +629,10 @@ impl LookWindow {
                     });
                 }
             })))
-            .child(self.button("look-share", L::Share, t!("Paylaş").into(), false, p).on_click(cx.listener(|v, _, window, cx| v.share(window, cx))))
+            // (Windows' share sheet: Linux has none, and the button did nothing there)
+            .children((!cfg!(target_os = "linux")).then(|| {
+                self.button("look-share", L::Share, t!("Paylaş").into(), false, p).on_click(cx.listener(|v, _, window, cx| v.share(window, cx)))
+            }))
             .child(
                 self.button("look-openwith", L::SquareArrowOutUpRight, t!("Birlikte aç").into(), false, p)
                     .on_click(cx.listener(|v, _, _, _| v.open_with())),
@@ -978,4 +985,26 @@ mod tests {
         // klasörde başka bir dosya değişti
         assert!(!should_reload(true, true, true, false));
     }
+}
+
+/// `gpui_kit::open_window` the way it was before kit 1.0, for the windows the program needs at once (the window exists when this
+/// returns). Kit 1.0 opens windows through a task that resolves a tick later; callers that use the handle in the same breath (they
+/// set the window up, or return it) are not written for that yet. They go through `App::open_window_sync`, which rf-gpui makes public.
+pub(crate) fn open_root_window_now<V: gpui_kit::Render>(
+    options: gpui_kit::WindowOptions,
+    cx: &mut gpui_kit::App,
+    build: impl FnOnce(&mut gpui_kit::Window, &mut gpui_kit::App) -> gpui_kit::Entity<V> + 'static,
+) -> anyhow::Result<(gpui_kit::AnyWindowHandle, gpui_kit::Entity<V>)> {
+    use gpui_kit::AppContext as _;
+    let built = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let window = cx.open_window_sync(options, {
+        let built = built.clone();
+        move |window, cx| {
+            let view = build(window, cx);
+            *built.borrow_mut() = Some(view.clone());
+            cx.new(|cx| gpui_kit::base::Root::new(view, window, cx))
+        }
+    })?;
+    let view = built.borrow_mut().take().expect("open_window ran its build closure");
+    Ok((window.into(), view))
 }

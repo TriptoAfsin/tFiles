@@ -39,7 +39,7 @@ pub fn on(cx: &App) -> bool {
     cx.try_global::<Settings>().is_some_and(|s| s.seasonal_decor) && season_now().is_some()
 }
 
-fn fill(points: &[Point<Pixels>]) -> Option<Path<Pixels>> {
+fn fill(points: &[Point<Pixels>]) -> Option<Path> {
     let mut b = PathBuilder::fill();
     b.add_polygon(points, true);
     b.build().ok()
