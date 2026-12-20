@@ -247,7 +247,7 @@ const FIELD_NAMES: &[&str] = &[
     
     "ferry_enabled", "ferry_visibility", "ferry_name", "ferry_inbox", 
     "ferry_auto_accept_trusted", 
-    "accent_active_tab", "accent_address_bar", "accent_commandbar", "archive_choices", "details_name_only", "dialog_placement", "double_click_closes_tab", "folder_animations", "folder_size_on_hover", "heatmap_style", "hg_flat_maximized", "home_drives_list", "new_tabs_beside", "paste_image_format", "preview_autoplay_video", "preview_compare", "preview_narrow_mode", "quicklook_path", "seasonal_decor_no_dock", "seasonal_reset_done", "sidebar_groups_on", "sidebar_recent", "snip_sound", "space_seer", "usb_stop_hotkey", "usb_stop_hotkey_keys", "vertical_tabs", "vertical_tabs_collapsed", "vertical_tabs_width", "tab_focus_cycle",
+    "accent_active_tab", "accent_address_bar", "accent_commandbar", "archive_choices", "details_name_only", "dialog_placement", "double_click_closes_tab", "folder_animations", "folder_size_on_hover", "heatmap_style", "hg_flat_maximized", "home_drives_list", "new_tabs_beside", "paste_image_format", "preview_autoplay_video", "preview_compare", "preview_narrow_mode", "quicklook_path", "seasonal_decor_no_dock", "seasonal_reset_done", "sidebar_groups_on", "sidebar_recent", "snip_sound", "space_seer", "usb_stop_hotkey", "usb_stop_hotkey_keys", "vertical_tabs", "vertical_tabs_collapsed", "vertical_tabs_width", "tab_focus_cycle", "gsearch_settings", "gsearch_folder", "gsearch_index", "gsearch_tabs", "gsearch_history", "gsearch_windows", "gsearch_preview", "gsearch_per_section", "gsearch_palette",
 ];
 
 /// The fields each sub-page draws (see the module doc). Fields drawn on no page are in [`ONLY_RESET_ALL`] (reset by the
@@ -280,6 +280,7 @@ const FIELDS_ON: &[(Sub, &[&str])] = &[
     (Sub::ContextMenu, &["menu", "menu_density", "menu_show_all", "menu_side_buttons", "menu_windows_icons", "show_flatten"]),
     (Sub::Shortcuts, &["keybindings", "palette_folder_history", "snip_autosave", "tab_focus_cycle"]),
     (Sub::Scrolling, &["smooth_scroll"]),
+    (Sub::GlobalSearch, &["gsearch_settings", "gsearch_folder", "gsearch_index", "gsearch_tabs", "gsearch_history", "gsearch_windows", "gsearch_preview", "gsearch_per_section", "gsearch_palette"]),
     (Sub::HyperSearch, &["quick_search", "quick_search_bookmarks", "quick_search_file_limit", "quick_search_keys", "quick_search_recent", "web_search"]),
     (Sub::FileSearch, &["index_clouds", "index_drives", "index_excluded", "index_hard_drives", "name_index", "search_index"]),
     (Sub::Integration, &["catch_explorer_windows", "dialog_windows_apps", "picker_see_through", "picker_sidebar_rail"]),

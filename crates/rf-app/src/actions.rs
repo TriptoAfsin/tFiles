@@ -11,6 +11,8 @@ gpui_kit::actions!(
         FocusPrevPane,
         DialogNext,
         DialogPrev,
+        GsNextScope,
+        GsPrevScope,
         GoUp,
         GoHome,
         Refresh,
@@ -88,6 +90,8 @@ gpui_kit::actions!(
         /// The active pane of a compared tab selects what is worth copying to the other one (missing there, newer, or not the same).
         SelectCompareDifferences,
         ToggleCommandPalette,
+        /// Ctrl+K: one search over settings, files and folders, commands and tabs (`global_search`).
+        ToggleGlobalSearch,
         SearchFolderHistory,
         SearchTabs,
         QuickJump,
@@ -158,6 +162,10 @@ pub const TREE_CTX: &str = "FolderTree";
 /// The question dialog's key context: Tab and Shift+Tab move between its buttons there (bound here for the same reason as the
 /// tree's Tab: the root's Tab binding would take the key first).
 pub const DIALOG_CTX: &str = "Dialog";
+/// The global search's key context (Ctrl+K): Tab moves to the next scope (bound here for the same reason as the dialog's Tab).
+/// Its Ctrl+T, Ctrl+R, … are taken before the bindings instead (`global_search`): the window's own Ctrl+T and Ctrl+R have no
+/// context, and GPUI ranks such a binding above every context's.
+pub const GSEARCH_CTX: &str = "GlobalSearch";
 /// The Open / Save window's name box: Tab and Shift+Tab there (for the same reason).
 pub const PICK_NAME_CTX: &str = "PickName";
 
@@ -325,6 +333,11 @@ fn bind(cx: &mut App) {
         KeyBinding::new("shift-tab", FocusPrevPane, Some(PICK_NAME_CTX)),
     ]);
     bind_defaults(cx, [KeyBinding::new("tab", DialogNext, Some(DIALOG_CTX)), KeyBinding::new("shift-tab", DialogPrev, Some(DIALOG_CTX))]);
+    let g = Some(GSEARCH_CTX);
+    bind_defaults(cx, [
+        KeyBinding::new("tab", GsNextScope, g),
+        KeyBinding::new("shift-tab", GsPrevScope, g),
+    ]);
     // Issue 2037: the library binds Ctrl+C and Ctrl+V in text boxes but not the old Windows chords, so those fell through
     // to the file list and copied or pasted files while the address bar, rename box or search box had the keyboard.
     bind_defaults(cx, [
@@ -408,6 +421,7 @@ fn bind(cx: &mut App) {
         KeyBinding::new("ctrl-p", SearchFolderHistory, None),
         KeyBinding::new("ctrl-shift-a", SearchTabs, None),
         KeyBinding::new("ctrl-g", QuickJump, None),
+        KeyBinding::new("ctrl-k", ToggleGlobalSearch, None),
         KeyBinding::new("ctrl-,", GoSettings, None),
         KeyBinding::new("ctrl-t", NewTab, None),
         KeyBinding::new("ctrl-n", NewWindow, None),

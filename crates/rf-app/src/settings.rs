@@ -278,6 +278,17 @@ pub enum AnimPref {
     Off,
 }
 
+/// Settings → Search → Global search → Preview pane: whether the preview pane is drawn beside the results.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "snake_case")]
+pub enum GsearchPreview {
+    Show,
+    /// Only when the window is wide enough for the results and the pane side by side (the default).
+    #[default]
+    Wide,
+    Hide,
+}
+
 /// Settings → Appearance → Window → Folder transition animations.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "snake_case")]
@@ -1751,6 +1762,25 @@ pub struct Settings {
     /// tree when it is shown (its own keys), the left pane and the right one of a split tab. Off: Tab walks the address bar, the tree
     /// and the list, as before.
     pub tab_focus_cycle: bool,
+    /// Global search (Ctrl+K): what it looks through. Settings of rustyfiles (with a switch beside each on/off one).
+    pub gsearch_settings: bool,
+    /// Global search: the files and folders of the folder that is open, and its subfolders two levels down.
+    pub gsearch_folder: bool,
+    /// Global search: the indexed drives (the quick search index; Everything when the index is off or building).
+    pub gsearch_index: bool,
+    /// Global search: the window's open tabs and the ones closed recently.
+    pub gsearch_tabs: bool,
+    /// Global search: the folders visited before (`folder_history`).
+    pub gsearch_history: bool,
+    /// Global search: Windows' own settings pages and Control Panel tools (`settings_rows`). Off by default: they are a lot of
+    /// rows for a search inside a file manager.
+    pub gsearch_windows: bool,
+    /// Global search: whether the preview pane beside the results is drawn.
+    pub gsearch_preview: GsearchPreview,
+    /// Global search: the most results each section lists under "All".
+    pub gsearch_per_section: u8,
+    /// Ctrl+Shift+P and F1 open the global search with ">" typed (its commands) instead of the old command palette. Off by default.
+    pub gsearch_palette: bool,
     /// A global shortcut force-stops the first removable USB drive, or reconnects a stopped one when there is one (#3065,
     /// `usb_hotkey.rs`). Off by default: stopping a drive can lose unsaved data, so nobody gets it without asking for it.
     pub usb_stop_hotkey: bool,
@@ -2152,6 +2182,15 @@ impl Default for Settings {
             quick_search_recent: true,
             palette_folder_history: true,
             tab_focus_cycle: false,
+            gsearch_settings: true,
+            gsearch_folder: true,
+            gsearch_index: true,
+            gsearch_tabs: true,
+            gsearch_history: true,
+            gsearch_windows: false,
+            gsearch_preview: GsearchPreview::Wide,
+            gsearch_per_section: 4,
+            gsearch_palette: false,
             usb_stop_hotkey: false,
             usb_stop_hotkey_keys: String::new(),
             snip_autosave: false,

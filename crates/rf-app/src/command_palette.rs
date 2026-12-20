@@ -13,11 +13,11 @@ use gpui_kit::*;
 use crate::actions::*;
 use crate::theme::{self, Palette};
 
-struct Cmd {
-    label: &'static str,
-    keys: &'static str,
-    icon: L,
-    action: fn() -> Box<dyn Action>,
+pub(crate) struct Cmd {
+    pub(crate) label: &'static str,
+    pub(crate) keys: &'static str,
+    pub(crate) icon: L,
+    pub(crate) action: fn() -> Box<dyn Action>,
 }
 
 macro_rules! cmd {
@@ -27,7 +27,7 @@ macro_rules! cmd {
 }
 
 /// The commands the palette offers: the two terminal ones only where a terminal can start (`ctx_menu::can_open_terminal`).
-fn offered(mut cmds: Vec<Cmd>, terminal: bool) -> Vec<Cmd> {
+pub(crate) fn offered(mut cmds: Vec<Cmd>, terminal: bool) -> Vec<Cmd> {
     if !terminal {
         let ours = [crate::i18n::t("Terminalde aç"), crate::i18n::t("Terminalde yönetici olarak aç")];
         cmds.retain(|c| !ours.contains(&c.label));
@@ -40,7 +40,7 @@ fn offered(mut cmds: Vec<Cmd>, terminal: bool) -> Vec<Cmd> {
     cmds
 }
 
-fn commands() -> Vec<Cmd> {
+pub(crate) fn commands() -> Vec<Cmd> {
     vec![
         cmd!("Yeni sekme", "Ctrl+T", L::Plus, NewTab),
         cmd!("Yeni pencere", "Ctrl+N", L::AppWindow, NewWindow),
@@ -89,6 +89,7 @@ fn commands() -> Vec<Cmd> {
         cmd!("Geçmiş klasörlerde ara", "Ctrl+P", L::Clock, SearchFolderHistory),
         cmd!("Sekmelerde ara", "Ctrl+Shift+A", L::PanelTop, SearchTabs),
         cmd!("Quick jump", "Ctrl+G", L::FolderOpen, QuickJump),
+        cmd!("Genel arama", "Ctrl+K", L::TextSearch, ToggleGlobalSearch),
         cmd!("Sağa döndür", "", L::RotateCwSquare, RotateRight),
         cmd!("Sola döndür", "", L::RotateCcwSquare, RotateLeft),
         cmd!("Simgeleri küçült", "Ctrl+-", L::ZoomOut, ZoomOut),
@@ -257,7 +258,7 @@ pub(crate) fn score(label: &str, q: &str) -> Option<i32> {
     Some(50 - gaps)
 }
 
-fn as_path(q: &str) -> Option<PathBuf> {
+pub(crate) fn as_path(q: &str) -> Option<PathBuf> {
     let t = q.trim().trim_matches('"');
     let looks = t.len() >= 2 && (t.as_bytes()[1] == b':' || t.starts_with("\\\\") || t.starts_with('%'));
     looks.then(|| PathBuf::from(t))

@@ -57,6 +57,7 @@ pub enum Sub {
     Shortcuts,
     Scrolling,
     HyperSearch,
+    GlobalSearch,
     FileSearch,
     Integration,
     LookWindow,
@@ -111,7 +112,7 @@ const fn s(sub: Sub, cat: Cat, icon: L, name: &'static str, blurb: &'static str,
 }
 
 /// Every sub-page, in the order of its category's cards.
-pub static SUBS: [SubInfo; 39] = [
+pub static SUBS: [SubInfo; 40] = [
     s(Sub::GeneralLanguage, Cat::General, L::Languages, "Dil ve bölge", "Arayüzün dili, tarih ve boyut biçimi", true),
     s(Sub::GeneralStartup, Cat::General, L::Power, "Başlangıç", "Açılışta ne açılır, Windows ile başlatma, arka planda çalışma", true),
     s(Sub::GeneralOps, Cat::General, L::ListChecks, "İşlemler ve bildirimler", "Kopyalama ilerlemesi, bitince bildirim ve ses", true),
@@ -139,6 +140,7 @@ pub static SUBS: [SubInfo; 39] = [
     s(Sub::Shortcuts, Cat::Input, L::Keyboard, "Kısayollar", "Klavye kısayolları, komut paleti", true),
     s(Sub::Scrolling, Cat::Input, L::Mouse, "Kaydırma ve fare", "Akıcı kaydırma", true),
     s(Sub::HyperSearch, Cat::Search, L::Search, "HyperSearch", "Her yerden arama: kısayolu, web araması, yer imleri", true),
+    s(Sub::GlobalSearch, Cat::Search, L::Search, "Genel arama", "Ctrl+K: ayarlar, dosyalar, komutlar ve sekmeler tek kutuda", true),
     s(Sub::FileSearch, Cat::Search, L::FileSearch, "Dosya arama ve dizin", "Klasörlerde arama, hızlı arama dizini", true),
     s(Sub::Integration, Cat::Shell, L::AppWindow, "Windows ile bütünleşme", "Varsayılan dosya yöneticisi, Aç / Kaydet", true),
     s(Sub::LookWindow, Cat::Look, L::Eye, "Pencere", "DirectLook'u açma, penceresi ve davranışı", true),
@@ -285,6 +287,7 @@ pub fn arg_of(sub: Sub) -> &'static str {
         Sub::Shortcuts => "shortcuts",
         Sub::Scrolling => "scrolling",
         Sub::HyperSearch => "hypersearch",
+        Sub::GlobalSearch => "global",
         Sub::FileSearch => "files",
         Sub::Integration => "integration",
         Sub::LookWindow => "window",

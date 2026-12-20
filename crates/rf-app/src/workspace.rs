@@ -875,6 +875,9 @@ pub struct Workspace {
     session_name: Option<String>,
     session_label_cache: Option<SessionLabelCache>,
     palette: Option<Entity<crate::command_palette::CommandPalette>>,
+    /// The global search (Ctrl+K) while it is open.
+    global_search: Option<Entity<crate::global_search::GlobalSearch>>,
+    _global_search_sub: Option<Subscription>,
     quick_jump: Option<Entity<crate::quick_jump::QuickJump>>,
     quick_jump_return_to_name: bool,
     bulk: Option<Entity<crate::bulk_rename::BulkRename>>,
@@ -2624,6 +2627,8 @@ impl Workspace {
             session_name: None,
             session_label_cache: None,
             palette: None,
+            global_search: None,
+            _global_search_sub: None,
             quick_jump: None,
             quick_jump_return_to_name: false,
             bulk: None,
@@ -4190,8 +4195,108 @@ impl Workspace {
 
     /// The command palette (Ctrl+Shift+P), with past folders among the commands unless the setting turned that off.
     fn toggle_command_palette(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // (the setting: Ctrl+Shift+P opens the global search on its commands)
+        if cx.global::<crate::settings::Settings>().gsearch_palette {
+            return self.toggle_global_search("> ", window, cx);
+        }
         let with_folders = cx.global::<crate::settings::Settings>().palette_folder_history;
         self.toggle_palette(crate::command_palette::PaletteMode::Commands { with_folders }, window, cx)
+    }
+
+    /// Opens the global search (Ctrl+K) with `prefix` typed, or closes it when it is open.
+    fn toggle_global_search(&mut self, prefix: &str, window: &mut Window, cx: &mut Context<Self>) {
+        use crate::global_search::{GlobalSearch, GsEvent};
+        self.quick_jump = None;
+        self._quick_jump_sub = None;
+        self.palette = None;
+        self._palette_sub = None;
+        if self.global_search.take().is_some() {
+            self._global_search_sub = None;
+            self.focus_active(window, cx);
+            cx.notify();
+            return;
+        }
+        // a rename box open under the box ends: it would keep Escape for itself
+        if self.active_view().read(cx).renaming.is_some() {
+            self.active_view().update(cx, |v, cx| v.cancel_rename(window, cx));
+        }
+        // this window's open tabs, then the closed ones, the last closed first (as the tab search lists them)
+        use crate::command_palette::TabEntry;
+        let open = self.tabs.iter().enumerate().map(|(i, t)| {
+            let v = t.view().read(cx);
+            let detail = v.location().path().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+            TabEntry { label: v.title(cx), detail, closed: false, id: i }
+        });
+        let closed = self.closed.iter().enumerate().rev().take(30).map(|(i, loc)| TabEntry {
+            label: crate::i18n::td(&loc.title()),
+            detail: loc.path().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
+            closed: true,
+            id: i,
+        });
+        let tabs: Vec<TabEntry> = open.chain(closed).collect();
+        let here = self.active_tab().read(cx).current_dir();
+        let terminal = here.as_deref().is_some_and(crate::ctx_menu::can_open_terminal);
+        let gs = cx.new(|cx| GlobalSearch::new(prefix, here, tabs, terminal, window, cx));
+        self._global_search_sub = Some(cx.subscribe_in(&gs, window, |this, _, ev: &GsEvent, window, cx| {
+            this.global_search = None;
+            this._global_search_sub = None;
+            this.focus_active(window, cx);
+            match ev {
+                GsEvent::Dismiss => {}
+                GsEvent::Run(action) => window.dispatch_action(action.boxed_clone(), cx),
+                GsEvent::Navigate(p) => {
+                    if let Some(loc) = parse_location(&p.to_string_lossy()) {
+                        this.navigate(loc, window, cx);
+                    }
+                }
+                GsEvent::NewTab(p) => {
+                    if let Some(loc) = parse_location(&p.to_string_lossy()) {
+                        this.open_tab(loc, window, cx);
+                    }
+                }
+                GsEvent::Reveal(path) => {
+                    // the file's folder, the file selected (as Quick Jump shows a file)
+                    if let Some(parent) = path.parent().map(Path::to_path_buf) {
+                        let tab = this.active_tab().clone();
+                        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                        let same_dir = tab.read(cx).current_dir().is_some_and(|d| d.as_os_str().eq_ignore_ascii_case(parent.as_os_str()));
+                        if same_dir {
+                            if !name.is_empty() {
+                                tab.update(cx, |v, cx| v.select_now(name, cx));
+                            }
+                        } else {
+                            if !name.is_empty() {
+                                tab.update(cx, |v, _| v.set_reselect(name));
+                            }
+                            this.navigate(Location::Path(parent), window, cx);
+                        }
+                    }
+                }
+                GsEvent::Tab { closed: false, id } => {
+                    if *id < this.tabs.len() {
+                        this.activate(*id, window, cx);
+                    }
+                }
+                GsEvent::Tab { closed: true, id } => {
+                    if *id < this.closed.len() {
+                        let loc = this.closed.remove(*id);
+                        this.open_tab(loc, window, cx);
+                    }
+                }
+                GsEvent::Setting(hit) => {
+                    this.navigate(Location::Settings, window, cx);
+                    crate::settings_view::open_setting(hit, window, cx);
+                }
+                GsEvent::Shelf(path) => {
+                    let paths = vec![path.clone()];
+                    this.shelf.update(cx, |s, cx| s.add(paths, cx));
+                    this.shelf_open = true;
+                }
+            }
+            cx.notify();
+        }));
+        self.global_search = Some(gs);
+        cx.notify();
     }
 
     /// Opens the palette listing what `mode` says, or closes it when it is open.
@@ -4199,6 +4304,8 @@ impl Workspace {
         use crate::command_palette::{CommandPalette, PaletteEvent, PaletteMode};
         self.quick_jump = None;
         self._quick_jump_sub = None;
+        self.global_search = None;
+        self._global_search_sub = None;
         if self.palette.take().is_some() {
             self._palette_sub = None;
             self.focus_active(window, cx);
@@ -4358,6 +4465,8 @@ impl Workspace {
         use crate::quick_jump::{JumpMode, QuickJump, QuickJumpEvent};
         self.palette = None;
         self._palette_sub = None;
+        self.global_search = None;
+        self._global_search_sub = None;
         if self.quick_jump.take().is_some() {
             self._quick_jump_sub = None;
             let to_name = std::mem::take(&mut self.quick_jump_return_to_name);
@@ -11470,7 +11579,7 @@ impl Render for Workspace {
         }
         // the hosted preview handler is a separate window: hide it whenever something of ours
         // could be under it (pane closed, a dialog or the Status Center open, palette, bulk rename)
-        let overlay_open = crate::prompt::current(window, cx).is_some() || crate::conflict_dialog::current(window, cx).is_some() || self.ops.read(cx).open || self.palette.is_some() || self.quick_jump.is_some() || self.bulk.is_some() || crate::organizer::is_open(window, cx) || crate::prop_chooser::is_open(window, cx);
+        let overlay_open = crate::prompt::current(window, cx).is_some() || crate::conflict_dialog::current(window, cx).is_some() || self.ops.read(cx).open || self.palette.is_some() || self.global_search.is_some() || self.quick_jump.is_some() || self.bulk.is_some() || crate::organizer::is_open(window, cx) || crate::prop_chooser::is_open(window, cx);
         let covered = !pane_shown || overlay_open || self.quick_look.is_some();
         self.preview.update(cx, |pv, _| pv.set_occluded(covered));
         // the window the shell engine's questions belong to (issue 187: they opened behind it)
@@ -11785,6 +11894,7 @@ impl Render for Workspace {
                 this.update_suggestions("@".into(), cx);
             }))
             .on_action(cx.listener(|this, _: &ToggleCommandPalette, window, cx| this.toggle_command_palette(window, cx)))
+            .on_action(cx.listener(|this, _: &ToggleGlobalSearch, window, cx| this.toggle_global_search("", window, cx)))
             .on_action(cx.listener(|this, _: &SearchFolderHistory, window, cx| {
                 this.toggle_palette(crate::command_palette::PaletteMode::Folders, window, cx)
             }))
@@ -12060,6 +12170,7 @@ impl Render for Workspace {
             .children(crate::status_center::update_toast(&p, self.picker.is_some(), cx.global::<crate::settings::Settings>().dismissed_update.as_deref()))
             .children(quick_look_layer)
             .children(self.palette.clone())
+            .children(self.global_search.clone())
             .children(self.quick_jump.clone())
             .children(crate::fluent_menu::current(window, cx))
             .children(crate::prompt::current(window, cx))

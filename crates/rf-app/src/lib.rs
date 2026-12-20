@@ -71,6 +71,7 @@ mod hash_panel;
 mod i18n;
 mod i18n_en;
 mod folder_history;
+mod global_search;
 mod folder_view;
 mod icons;
 mod icon_theme;

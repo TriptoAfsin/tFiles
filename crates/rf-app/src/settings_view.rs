@@ -379,8 +379,21 @@ fn note_setting(title: &str, desc: Option<&str>) {
         if let Some(list) = c.borrow_mut().as_mut() {
             let (sub, expander) = COLLECT_AT.with(|a| a.get());
             list.push(Found { title: title.to_string(), desc: desc.map(str::to_string), sub, expander });
+            // (the switch made for this row just before it, if any: the global search flips it in place)
+            let switch = LAST_SWITCH.with(|l| l.take());
+            SWITCHES.with(|w| w.borrow_mut().push(switch));
         }
     });
+}
+
+/// A boolean setting's switch as the global search keeps it: its state when the pages were built, and how to set it.
+pub(crate) type SettingSwitch = (bool, fn(&mut Settings, bool));
+
+thread_local! {
+    /// While collecting: the switch [`sw`] made last, taken by the next row noted (its control is built before the row is).
+    static LAST_SWITCH: std::cell::Cell<Option<SettingSwitch>> = const { std::cell::Cell::new(None) };
+    /// While collecting: each noted row's switch, in the order of the noted rows.
+    static SWITCHES: std::cell::RefCell<Vec<Option<SettingSwitch>>> = const { std::cell::RefCell::new(Vec::new()) };
 }
 
 /// The words people use for a setting when they ask for it (on Discord and GitHub, December 2026) that its own title and description
@@ -452,6 +465,56 @@ fn collect(p: &Palette, s: &Settings, cx: &mut App) -> Vec<Found> {
     COLLECT.with(|c| c.borrow_mut().take()).unwrap_or_default()
 }
 
+/// A setting the global search (Ctrl+K) lists: its texts, where it is, and its switch when it is an on/off one.
+#[derive(Clone)]
+pub(crate) struct SettingHit {
+    pub title: String,
+    pub desc: Option<String>,
+    /// "Dosyalar › Arşivler", translated.
+    pub place: String,
+    pub switch: Option<SettingSwitch>,
+    sub: Sub,
+    expander: Option<&'static str>,
+}
+
+/// Every setting of every page, for the global search: built once when it opens (as the Settings search builds them).
+pub(crate) fn all_settings(window: &Window, cx: &mut App) -> Vec<SettingHit> {
+    let p = Palette::for_window(window);
+    let s = cx.global::<Settings>().clone();
+    SWITCHES.with(|w| w.borrow_mut().clear());
+    LAST_SWITCH.with(|l| l.set(None));
+    let found = collect(&p, &s, cx);
+    let switches = SWITCHES.with(|w| std::mem::take(&mut *w.borrow_mut()));
+    found
+        .into_iter()
+        .enumerate()
+        .map(|(i, f)| SettingHit { place: path_text(f.sub), switch: switches.get(i).copied().flatten(), title: f.title, desc: f.desc, sub: f.sub, expander: f.expander })
+        .collect()
+}
+
+/// The settings of `all` that match `query`, by the Settings search's own rules ([`matching`]), in their order.
+pub(crate) fn find_settings(all: &[SettingHit], query: &str) -> Vec<usize> {
+    let found = all.iter().map(|h| Found { title: h.title.clone(), desc: h.desc.clone(), sub: h.sub, expander: h.expander }).collect();
+    let hits = matching(found, query);
+    hits.iter().filter_map(|f| all.iter().position(|h| h.title == f.title && h.sub == f.sub)).collect()
+}
+
+/// Shows a setting the global search picked as a Settings search result is shown: its page, its expander open, its row marked.
+/// The caller opens Settings itself.
+pub(crate) fn open_setting(hit: &SettingHit, window: &mut Window, cx: &mut App) {
+    open_place(Place::sub(hit.sub), cx);
+    if let Some(k) = hit.expander {
+        ui(cx).open.insert(k);
+    }
+    // (text left in Settings' own search box would show its results over the page: keep the page, as a picked result does)
+    let typed = ui(cx).query_now.clone();
+    if !typed.trim().is_empty() {
+        ui(cx).result_for = Some(typed);
+    }
+    mark_found(hit.title.clone(), window, cx);
+    window.refresh();
+}
+
 /// The old flat page a sub-page is the home of (`nav::from_old`'s other way): its experimental mark and Ferry's "seen" come from it.
 fn old_page_of(sub: Sub) -> Option<Page> {
     PAGES.iter().map(|x| x.0).find(|&pg| nav::from_old(pg).sub == Some(sub))
@@ -496,6 +559,7 @@ const SOURCES: &[(Page, &[Sub])] = &[
     (Page::Appearance, &[Sub::AppearanceTheme, Sub::AppearanceWindow, Sub::Tabs, Sub::AppearanceBars, Sub::AppearanceSidebar, Sub::FilesView, Sub::FilesPreview, Sub::AppearanceHome]),
     (Page::Advanced, &[Sub::FilesArchives, Sub::GeneralBackup, Sub::GeneralStartup, Sub::GeneralOps, Sub::FilesCopy, Sub::FilesDelete, Sub::Performance, Sub::Integration, Sub::Admin, Sub::ContextMenu, Sub::Diagnostics, Sub::Developer]),
     (Page::Look, &[Sub::LookWindow, Sub::LookContent, Sub::LookTypes]),
+    (Page::Search, &[Sub::HyperSearch, Sub::GlobalSearch]),
 ];
 
 /// The subs an old page gives rows to.
@@ -680,6 +744,9 @@ pub fn go_up(cx: &mut App) -> bool {
 /// A Windows 11 switch with its state word ("Açık"/"Kapalı") on the left. Over glass the track and the thumb are the liquid ones
 /// (`liquid::switch_track`); the word and the click are the same.
 pub(crate) fn switch(id: impl Into<ElementId>, p: &Palette, on: bool, toggle: impl Fn(&mut Window, &mut App) + 'static) -> AnyElement {
+    // (a switch that is not `sw`'s, or another control, drops one left over from a row that was not noted: the global search must
+    // never put a switch beside the wrong setting)
+    LAST_SWITCH.with(|l| l.set(None));
     let id: ElementId = id.into();
     let track: AnyElement = if p.liquid {
         crate::liquid::switch_track(id, p, on, false, toggle)
@@ -711,7 +778,11 @@ pub(crate) fn switch(id: impl Into<ElementId>, p: &Palette, on: bool, toggle: im
 
 /// Switch bound to a boolean setting.
 pub(crate) fn sw(id: &'static str, p: &Palette, on: bool, set: fn(&mut Settings, bool)) -> AnyElement {
-    switch(id, p, on, move |_, cx| settings::update(cx, |s| set(s, !on)))
+    let el = switch(id, p, on, move |_, cx| settings::update(cx, |s| set(s, !on)));
+    if collecting() {
+        LAST_SWITCH.with(|l| l.set(Some((on, set))));
+    }
+    el
 }
 
 /// A button showing the current value; clicking opens the choices in our menu.
@@ -730,6 +801,7 @@ fn size_steps<const N: usize>(px: [f32; N], default: u8) -> Vec<(u8, String)> {
 }
 
 pub(crate) fn dropdown<T: Copy + PartialEq + 'static>(id: &'static str, p: &Palette, current: T, options: Vec<(T, String)>, set: fn(&mut Settings, T)) -> AnyElement {
+    LAST_SWITCH.with(|l| l.set(None));
     dropdown_with_disabled(id, p, current, options, |_| false, set)
 }
 
@@ -1778,7 +1850,7 @@ fn quick_search_cards(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement
             window.refresh();
         })
         .into_any_element();
-    vec![
+    let mut v = vec![
         card(
             p,
             L::Search,
@@ -1846,6 +1918,39 @@ fn quick_search_cards(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement
             sw("usb-stop-hotkey", p, s.usb_stop_hotkey, |s, v| s.usb_stop_hotkey = v),
         ),
         card(p, L::Keyboard, t!("USB sürücüsünü durdurma kısayolu"), Some(usb_keys_desc), usb_pill),
+    ];
+    // (the Global search sub-page's rows: after HyperSearch's, from the same page)
+    part_at(v.len(), Sub::GlobalSearch);
+    v.extend(global_search_cards(p, s));
+    v
+}
+
+/// Settings › Search › Global search: what Ctrl+K looks through and how it looks (`global_search`).
+fn global_search_cards(p: &Palette, s: &Settings) -> Vec<AnyElement> {
+    use crate::settings::GsearchPreview as G;
+    vec![
+        card(p, L::Keyboard, t!("Genel aramayı aç"), Some(t!("Ayarlar, dosyalar, komutlar ve sekmeler tek kutuda. Kısayol, Kısayollar sayfasından değiştirilebilir")), div().text_sm().text_color(p.text_secondary).child("Ctrl+K").into_any_element()),
+        card(p, L::Settings, t!("rustyfiles ayarları"), Some(t!("@ ile yalnızca ayarlar; açılıp kapanan bir ayarın düğmesi listede")), sw("gs-settings", p, s.gsearch_settings, |s, v| s.gsearch_settings = v)),
+        card(p, L::FolderOpen, t!("Bu klasör ve alt klasörleri"), Some(t!("Açık klasörün dosyaları önce, sonra iki kat aşağısı")), sw("gs-folder", p, s.gsearch_folder, |s, v| s.gsearch_folder = v)),
+        card(p, L::HardDrive, t!("Dizinlenmiş sürücüler"), Some(t!("Hızlı arama dizini; dizin kapalıysa veya hazırlanıyorsa Everything")), sw("gs-index", p, s.gsearch_index, |s, v| s.gsearch_index = v)),
+        card(p, L::PanelTop, t!("Açık ve yeni kapatılan sekmeler"), None, sw("gs-tabs", p, s.gsearch_tabs, |s, v| s.gsearch_tabs = v)),
+        card(p, L::Clock, t!("Daha önce gezilen klasörler"), None, sw("gs-history", p, s.gsearch_history, |s, v| s.gsearch_history = v)),
+        card(p, L::SlidersHorizontal, t!("Windows ayarları"), Some(t!("Windows Ayarları sayfaları ve Denetim Masası araçları")), sw("gs-windows", p, s.gsearch_windows, |s, v| s.gsearch_windows = v)),
+        card(p, L::Command, t!("Ctrl+Shift+P de genel aramayı açsın"), Some(t!("Komut paleti yerine > yazılmış genel arama açılır")), sw("gs-palette", p, s.gsearch_palette, |s, v| s.gsearch_palette = v)),
+        card(
+            p,
+            L::PanelRight,
+            t!("Önizleme paneli"),
+            Some(t!("Seçili sonucun ayrıntıları sonuçların yanında")),
+            dropdown("gs-preview", p, s.gsearch_preview, vec![(G::Show, t!("Göster").to_string()), (G::Wide, t!("Yalnızca geniş pencerelerde").to_string()), (G::Hide, t!("Gizle").to_string())], |s, v| s.gsearch_preview = v),
+        ),
+        card(
+            p,
+            L::List,
+            t!("Bölüm başına sonuç"),
+            Some(t!("Tümü sekmesinde her bölümün gösterdiği en çok sonuç")),
+            dropdown("gs-per-section", p, s.gsearch_per_section, [3u8, 4, 6, 8].into_iter().map(|n| (n, n.to_string())).collect(), |s, v| s.gsearch_per_section = v),
+        ),
     ]
 }
 
@@ -4495,18 +4600,18 @@ fn files(p: &Palette, s: &Settings, cx: &mut App) -> Vec<AnyElement> {
         None,
         move || {
             vec![
-                sub(&pp, t!("Gizli öğeleri göster"), Some("Ctrl+H"), switch("h1", &pp, h, move |_, cx| settings::update(cx, |s| s.show_hidden = !h))),
+                sub(&pp, t!("Gizli öğeleri göster"), Some("Ctrl+H"), sw("h1", &pp, h, |s, v| s.show_hidden = v)),
                 sub(
                     &pp,
                     t!("Korunan işletim sistemi dosyalarını göster"),
                     Some(t!("desktop.ini, thumbs.db gibi sistem dosyaları")),
-                    switch("h2", &pp, sys, move |_, cx| settings::update(cx, |s| s.show_system_files = !sys)),
+                    sw("h2", &pp, sys, |s, v| s.show_system_files = v),
                 ),
                 sub(
                     &pp,
                     t!("Nokta ile başlayan dosyaları göster"),
                     Some(t!("Kapalıyken .git, .config gibi öğeler gizli sayılır")),
-                    switch("h3", &pp, dot, move |_, cx| settings::update(cx, |s| s.show_dot_files = !dot)),
+                    sw("h3", &pp, dot, |s, v| s.show_dot_files = v),
                 ),
             ]
         },

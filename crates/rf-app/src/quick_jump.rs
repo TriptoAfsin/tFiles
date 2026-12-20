@@ -82,7 +82,7 @@ impl Entry {
 
 /// What happened when searching the disk index (for a subtle hint when no indexed drives answered).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum IndexHint {
+pub(crate) enum IndexHint {
     Ready,
     Building,
     Off,
@@ -267,7 +267,7 @@ pub(crate) fn merge_rows(
 
 /// Queries rustyfiles' whole-disk name index (falling back to Everything when running and no built-in root is ready).
 /// Blocking: must run off the UI thread.
-fn search_disk(query: &str, mode: JumpMode, index_on: bool, include_hidden: bool) -> (Vec<Entry>, IndexHint) {
+pub(crate) fn search_disk(query: &str, mode: JumpMode, index_on: bool, include_hidden: bool) -> (Vec<Entry>, IndexHint) {
     let trimmed = query.trim();
     if trimmed.is_empty() {
         return (Vec::new(), IndexHint::Ready);
