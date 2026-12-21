@@ -181,7 +181,12 @@ pub enum GsEvent {
     Tab { closed: bool, id: usize },
     Setting(SettingHit),
     Shelf(PathBuf),
+    /// The closing animation has played: the box can go.
+    Closed,
 }
+
+/// How long the box takes to fade out after it is dismissed (a little quicker than the 180 ms it takes to open).
+const CLOSE_MS: u64 = 140;
 
 impl EventEmitter<GsEvent> for GlobalSearch {}
 
@@ -244,6 +249,8 @@ pub struct GlobalSearch {
     /// The selected file's details for the preview (filled in the background).
     meta: Option<(PathBuf, String)>,
     animate: bool,
+    /// Dismissed, fading out: it takes no more keys or clicks, and goes on [`GsEvent::Closed`].
+    closing: bool,
     _sub: Subscription,
     /// Takes the action keys (Ctrl+T, Ctrl+R, …) while the box is open; dropped with it.
     _keys: Subscription,
@@ -406,6 +413,9 @@ impl GlobalSearch {
             }
             let Some(act) = act_key(&ev.keystroke) else { return };
             let Some(me) = me.upgrade() else { return };
+            if me.read(cx).closing {
+                return;
+            }
             cx.stop_propagation();
             me.update(cx, |this, cx| this.run(act, window, cx));
         });
@@ -430,6 +440,7 @@ impl GlobalSearch {
             scroll: ScrollHandle::new(),
             meta: None,
             animate: crate::settings::animations(),
+            closing: false,
             _sub: sub,
             _tasks: Vec::new(),
             _disk: None,
@@ -706,7 +717,33 @@ impl GlobalSearch {
         cx.notify();
     }
 
+    /// Whether closing plays an animation (the app's animations setting when the box opened).
+    pub(crate) fn animates(&self) -> bool {
+        self.animate
+    }
+
+    pub(crate) fn is_closing(&self) -> bool {
+        self.closing
+    }
+
+    /// Starts the fade out; [`GsEvent::Closed`] follows when it has played.
+    pub(crate) fn close(&mut self, cx: &mut Context<Self>) {
+        if self.closing {
+            return;
+        }
+        self.closing = true;
+        self.actions = None;
+        self._tasks.push(cx.spawn(async move |this, cx| {
+            cx.background_executor().timer(Duration::from_millis(CLOSE_MS)).await;
+            this.update(cx, |_, cx| cx.emit(GsEvent::Closed)).ok();
+        }));
+        cx.notify();
+    }
+
     fn run(&mut self, act: Act, window: &mut Window, cx: &mut Context<Self>) {
+        if self.closing {
+            return;
+        }
         let Some(hit) = self.selected_hit() else { return };
         if !self.acts_for(&hit).contains(&act) && act != Act::Open {
             return;
@@ -792,6 +829,9 @@ impl GlobalSearch {
     /// The keys the bindings do not take: Up, Down, Page Up / Down and Escape (Tab is bound in `GSEARCH_CTX`, the action keys are
     /// taken by [`act_key`] before the bindings).
     fn on_key(&mut self, ev: &KeyDownEvent, window: &mut Window, cx: &mut Context<Self>) {
+        if self.closing {
+            return;
+        }
         let k = &ev.keystroke;
         let mut used = true;
         match k.key.as_str() {
@@ -1120,23 +1160,40 @@ impl Render for GlobalSearch {
             .child(footer)
             .children(self.actions_view(&p, cx));
 
-        // open: a quick fade and a small rise, Windows' decelerate curve; none when animations are off
-        let card: AnyElement = if self.animate {
-            card.with_animation("gs-in", Animation::new(Duration::from_millis(180)).with_easing(ease_out_quint()), |el, t| el.opacity(t).mt(px(8. * (1. - t))))
-                .into_any_element()
-        } else {
-            card.into_any_element()
+        // open: a quick fade and a small rise, Windows' decelerate curve; close: the same run back, quicker and accelerating,
+        // so the box leaves the way it came instead of vanishing at once. None when animations are off
+        let scrim_at = |t: f32| hsla(0., 0., 0., 0.25 * t);
+        let (card, scrim): (AnyElement, AnyElement) = {
+            let scrim = div().id("global-search-scrim").absolute().top_0().left_0().size_full();
+            let scrim = if self.closing {
+                // fading out, the clicks go through to the window: the box is already gone as far as the user is concerned
+                scrim
+            } else {
+                scrim.occlude().on_mouse_down(MouseButton::Left, cx.listener(|_, _, _, cx| cx.emit(GsEvent::Dismiss)))
+            };
+            if !self.animate {
+                (card.into_any_element(), scrim.bg(scrim_at(1.)).into_any_element())
+            } else if self.closing {
+                let out = || Animation::new(Duration::from_millis(CLOSE_MS)).with_easing(quadratic);
+                (
+                    card.with_animation("gs-out", out(), |el, t| el.opacity(1. - t).mt(px(8. * t))).into_any_element(),
+                    scrim.with_animation("gs-scrim-out", out(), move |el, t| el.bg(scrim_at(1. - t))).into_any_element(),
+                )
+            } else {
+                let open = || Animation::new(Duration::from_millis(180)).with_easing(ease_out_quint());
+                (
+                    card.with_animation("gs-in", open(), |el, t| el.opacity(t).mt(px(8. * (1. - t)))).into_any_element(),
+                    scrim.with_animation("gs-scrim-in", open(), move |el, t| el.bg(scrim_at(t))).into_any_element(),
+                )
+            }
         };
 
         div()
-            .id("global-search-scrim")
             .absolute()
             .top_0()
             .left_0()
             .size_full()
-            .bg(hsla(0., 0., 0., 0.25))
-            .occlude()
-            .on_mouse_down(MouseButton::Left, cx.listener(|_, _, _, cx| cx.emit(GsEvent::Dismiss)))
+            .child(scrim)
             .child(h_flex().absolute().top(px(64.)).left_0().w_full().justify_center().child(card))
     }
 }
