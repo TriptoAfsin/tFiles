@@ -9988,6 +9988,12 @@ const RAIL_OUT_MS: u64 = 240;
 const RAIL_BOUNCE: f32 = 0.18;
 const RAIL_IN_MS: u64 = 130;
 
+/// Whether a point of the window is on the title bar's minimize, maximize and close buttons: the title bar's height, in the
+/// width the bar keeps free for them at its right end.
+fn on_window_buttons(at: Point<Pixels>, viewport_width: Pixels, titlebar_h: Pixels) -> bool {
+    at.y >= px(0.) && at.y < titlebar_h && at.x >= viewport_width - px(TITLEBAR_WINDOW_BUTTONS_W) && at.x < viewport_width
+}
+
 fn titlebar_content_width(viewport_width: f32, vertical_tabs_width: f32) -> f32 {
     (viewport_width - vertical_tabs_width - TITLEBAR_WINDOW_BUTTONS_W).max(0.)
 }
@@ -11742,6 +11748,19 @@ impl Render for Workspace {
             .capture_key_up(cx.listener(|this, ev: &KeyUpEvent, _, _| this.parent_backspace.release(&ev.keystroke)))
             // (and on any click in the window: issue 80)
             .capture_any_mouse_down(|_, _, _| rf_win::dnd::sweep_drag_images())
+            // A press on minimize, maximize or close is not the start of a window move. The title bar turns a press followed
+            // by any pointer move into one (`start_window_move`), and on Windows its buttons do not opt out as they do on
+            // Linux: a jitter of the hand, or a move Windows makes up when something under the pointer redraws, started a
+            // move that took the mouse from the button, and the click did nothing ("the close button needs a second click",
+            // more often while something runs in the background). Marked here, before the bar's own listener reads it, the
+            // bar leaves the press to the button. Its empty part still moves the window: Windows does that itself.
+            .capture_any_mouse_down(|ev: &MouseDownEvent, window, _| {
+                if ev.button == MouseButton::Left
+                    && on_window_buttons(ev.position, window.viewport_size().width, theme::titlebar_h())
+                {
+                    window.prevent_default();
+                }
+            })
             // The mouse side buttons step through the history from anywhere in the window. They were heard only on the file
             // list so a press over the sidebar or the status bar did nothing (issue 3588). The list stops its own press so
             // one press there still steps once.
@@ -12806,6 +12825,8 @@ mod responsive_chrome_tests {
         docked_right_preview_width, normal_narrow_preview_fits, session_label_max_width, session_text_width, shelf_width,
         should_scroll_active_tab, titlebar_content_width, titlebar_session_label_max_width, titlebar_tabs_width, toolbar_chrome,
     };
+    use gpui_kit::{point, px};
+    use super::on_window_buttons;
 
     #[test]
     fn shelf_leaves_the_minimum_list_width_and_returns_when_the_window_expands() {
@@ -12867,6 +12888,15 @@ mod responsive_chrome_tests {
         assert!(!should_scroll_active_tab(Some(2), 2, 72., 112.));
         assert!(!should_scroll_active_tab(Some(2), 2, 72., 72.));
         assert!(should_scroll_active_tab(Some(1), 2, 72., 72.));
+    }
+
+    #[test]
+    fn a_press_on_the_window_buttons_is_told_from_the_rest_of_the_title_bar() {
+        let h = px(40.);
+        assert!(on_window_buttons(point(px(1290.), px(10.)), px(1300.), h), "close");
+        assert!(on_window_buttons(point(px(1300. - TITLEBAR_WINDOW_BUTTONS_W), px(39.)), px(1300.), h), "minimize's left edge");
+        assert!(!on_window_buttons(point(px(1290.), px(40.)), px(1300.), h), "the row under the title bar");
+        assert!(!on_window_buttons(point(px(1100.), px(10.)), px(1300.), h), "the tabs");
     }
 
     #[test]
