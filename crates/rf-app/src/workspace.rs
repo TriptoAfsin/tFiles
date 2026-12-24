@@ -5452,6 +5452,18 @@ impl Workspace {
                     .when(ringed == Some(i), |d| {
                         d.child(div().absolute().inset_0().rounded(theme::RADIUS).border_2().border_color(p.accent))
                     })
+                    // a thin line in the middle of the gap before the tab: laid over the gap, so it takes no room from the tabs
+                    .when(tab_separator_before(i, self.active), |d| {
+                        d.child(
+                            div()
+                                .absolute()
+                                .left(px(-(control_margin + 1.) / 2.))
+                                .top(px((tab_h - TAB_SEPARATOR_H) / 2.))
+                                .w(px(1.))
+                                .h(px(TAB_SEPARATOR_H))
+                                .bg(p.divider),
+                        )
+                    })
                     // a narrow tab gives its icon's room to its name (issue 279: at the narrowest a tab showed only its icon and "…";
                     // the path is in its tip)
                     .when(roomy, |d| {
@@ -9714,6 +9726,15 @@ const VTAB_MAX_W: f32 = 360.;
 /// The height of one row of that column (its tabs and its "+").
 const VTAB_ROW_H: f32 = 32.;
 
+/// The height of the line between two tabs of the strip.
+const TAB_SEPARATOR_H: f32 = 16.;
+
+/// Whether a line stands between tab `ix` and the one before it: not on either side of the selected tab, whose own shape already
+/// sets it apart.
+fn tab_separator_before(ix: usize, active: usize) -> bool {
+    ix > 0 && ix != active && ix != active + 1
+}
+
 /// How wide the column of tabs at the left stands (issue 1790): the narrow strip of icons when collapsed, else the dragged width.
 fn vertical_tabs_width(setting: f32, collapsed: bool) -> f32 {
     if collapsed { VTAB_COLLAPSED_W } else { setting.clamp(VTAB_MIN_W, VTAB_MAX_W) }
@@ -12910,6 +12931,14 @@ mod responsive_chrome_tests {
             titlebar_session_label_max_width(320., VTAB_COLLAPSED_W, true, 4.),
             320. - VTAB_COLLAPSED_W - TITLEBAR_WINDOW_BUTTONS_W - TITLEBAR_LEAD - 4.,
         );
+    }
+
+    #[test]
+    fn lines_stand_between_tabs_but_not_beside_the_selected_one() {
+        let lines = |active| (0..5).filter(|&i| super::tab_separator_before(i, active)).collect::<Vec<_>>();
+        assert_eq!(lines(0), [2, 3, 4]);
+        assert_eq!(lines(2), [1, 4]);
+        assert_eq!(lines(4), [1, 2, 3]);
     }
 
     #[test]
